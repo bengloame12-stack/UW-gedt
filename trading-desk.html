@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dany's Trading Desk</title>
+<meta name="claude:search" content="A one-page options trading desk for QQQ and SPX day trading. It shows the trading day as a Pacific-time timeline with entry windows and report times, live index quotes, the latest options-flow leans, the status of scheduled market reports, and a trade journal that checks each trade against entry rules. Chunky toy-box style with cream paper and dark outlines, like a trading cockpit or day planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: a trader's cockpit, same toy-box family as the Market Desk and Flow Desk pages.
+   IDEA: the trading day as a ruler: windows, reports and the exit laid on one PT strip with a moving "now" needle.
+   PICTURE: the day ruler plus a big "next up" countdown, with the live tape beside it.
+   COLOUR and TYPE: cream paper, ink outlines, lime = calls/bull, coral = puts/bear, sun = windows; Fredoka, Nunito, DM Mono.
+   LAYOUT: ruler band, tape, today's flow + schedule, journal, rules; stacks below 640px. */
+:root{color-scheme:light dark;--bg:light-dark(#FFF4E0,#1C1830);--paper:light-dark(#FFFDF7,#262040);--ink:light-dark(#2A2148,#F6EFFF);--soft:light-dark(#6A6188,#B3A9D1);--line:light-dark(#EADFC8,#3A3358);--lime:light-dark(#6CC24A,#8FDB63);--coral:light-dark(#F2594B,#FF7A6B);--sun:light-dark(#FFC23C,#FFCF5C);--sky:light-dark(#4BB3E6,#6CC6F2);--up:light-dark(#3D9E2E,#8FDB63);--down:light-dark(#D9412F,#FF7A6B);
+--fd:"Fredoka","Trebuchet MS",system-ui,sans-serif;--fb:"Nunito",system-ui,sans-serif;--fm:"DM Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip;padding:20px max(16px,4vw) 56px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:22px}
+h1,h2,h3{font-family:var(--fd);margin:0;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:24px}
+.num{font-family:var(--fm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile{background:var(--paper);border:2.5px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink);padding:18px 20px}
+.soft{color:var(--soft)}.small{font-size:14px}
+.up{color:var(--up)}.down{color:var(--down)}
+.chip{font:600 14px var(--fd);padding:4px 12px;border-radius:999px;border:2px solid var(--ink);background:var(--paper);display:inline-block;white-space:nowrap}
+.chip.bull{background:#CFF1BE;color:#2A2148}.chip.bear{background:#FFD0CA;color:#2A2148}.chip.mixed{background:#FFE9A8;color:#2A2148}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between}
+.top p{margin:6px 0 0;font-weight:600}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+a.btn,button{font:600 15px var(--fd);min-height:44px;padding:8px 16px;border-radius:999px;border:2.5px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.pri{background:var(--ink);color:var(--paper)}button:focus-visible,a.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+/* day ruler */
+.day{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:center}
+.next b{display:block;font:700 clamp(36px,6vw,56px)/1 var(--fm)}
+.next .what{font:600 20px var(--fd);margin-top:6px}
+.ruler{position:relative;height:150px;margin:4px 34px 0}
+.track{position:absolute;left:0;right:0;top:58px;height:34px;border:2.5px solid var(--ink);border-radius:12px;background:var(--line);overflow:hidden}
+.win{position:absolute;top:0;bottom:0;border-inline:2px solid var(--ink)}
+.win.s1,.win.s2{background:var(--sun)}.win.sw{background:var(--sky)}.win.rth{background:color-mix(in srgb,var(--lime) 30%,transparent);border:0}
+.wl{position:absolute;top:0;bottom:0;display:grid;place-items:center;font:700 12px var(--fd);color:#2A2148;white-space:nowrap}
+.mk{position:absolute;width:0;border-left:2px dashed var(--soft)}
+.mk.rep{top:46px;height:58px}.mk.ev{top:58px;height:46px;border-left-style:solid;border-color:var(--ink)}
+.ml{position:absolute;font-size:12px;font-weight:800;white-space:nowrap;transform:translateX(-50%);line-height:1.15;text-align:center}
+.ml.a{top:0}.ml.a2{top:22px}.ml.b{top:108px}.ml.c{top:126px}
+.needle{position:absolute;top:40px;height:70px;width:4px;margin-left:-2px;background:var(--coral);border-radius:2px;transition:left .6s}
+.needle::after{content:"";position:absolute;top:-8px;left:-6px;width:16px;height:16px;border-radius:50%;background:var(--coral);border:2.5px solid var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:14px;height:14px;border:2px solid var(--ink);border-radius:4px;vertical-align:-2px;margin-right:4px}
+/* tape */
+.tape{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.q{border:2.5px solid var(--ink);border-radius:18px;background:var(--paper);padding:10px 14px;box-shadow:0 4px 0 var(--ink)}
+.q .s{font:700 18px var(--fd)}.q .l{font:500 clamp(20px,3vw,26px) var(--fm)}.q .c{font:500 14px var(--fm)}
+.fresh{font-size:13px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start}
+.leans{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.ln{border:2px solid var(--line);border-radius:14px;padding:8px 10px;overflow:hidden}
+.ln .t{display:flex;justify-content:space-between;gap:6px;font:700 17px var(--fd)}
+.tug{height:10px;border:2px solid var(--ink);border-radius:99px;display:flex;overflow:hidden;background:var(--line);margin-top:6px}
+.tug i{height:100%}.tug .b{background:var(--lime)}.tug .r{background:var(--coral)}
+.prints{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.prints li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);margin-top:4px}.dot.bull{background:var(--lime)}.dot.bear{background:var(--coral)}.dot.neutral{background:var(--sun)}
+.note{margin:12px 0 0;padding:10px 14px;border:2px dashed var(--sky);border-radius:14px;font-size:15px}
+.sched{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.sched li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+.sched .tm{font:600 18px var(--fm)}.sched .n{font-weight:800}.sched .d{font-size:13px;color:var(--soft)}
+.st{font:800 11px var(--fb);letter-spacing:.3px;padding:2px 8px;border-radius:8px;border:2px solid var(--ink);white-space:nowrap}
+.st.ok{background:var(--lime);color:#17310E}.st.off{background:var(--line)}.st.bad{background:var(--coral);color:#fff}.st.skip{background:var(--sun);color:#3A2A00}
+.runs{display:grid;gap:8px;margin-top:10px}.runs div{font-size:14px;border-left:4px solid var(--line);padding-left:10px}
+/* journal */
+form.j{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+form.j label{display:grid;gap:3px;font-size:13px;font-weight:800;color:var(--soft)}
+form.j .w2{grid-column:span 2}form.j .w3{grid-column:span 3}form.j .w6{grid-column:1/-1}
+input,select{font:16px var(--fb);min-height:44px;padding:8px 10px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink);width:100%}
+.gates{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.g{font-size:13px;font-weight:800;padding:3px 10px;border-radius:999px;border:2px solid var(--ink)}
+.g.pass{background:#CFF1BE;color:#17310E}.g.fail{background:#FFD0CA;color:#2A2148}.g.na{background:var(--line);color:var(--ink);border-style:dashed}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{border:2px solid var(--ink);border-radius:14px;padding:8px 12px;box-shadow:0 3px 0 var(--ink);background:var(--paper)}
+.stat b{display:block;font:500 22px var(--fm)}.stat small{color:var(--soft);font-size:13px}
+.scroll{overflow-x:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--soft);padding:6px 8px;border-bottom:2px solid var(--ink)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td.r{text-align:right;font-family:var(--fm);white-space:nowrap}
+td .x{min-height:36px;padding:4px 10px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+.empty{padding:18px;text-align:center;color:var(--soft);border:2px dashed var(--line);border-radius:14px;margin-top:14px}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
+.rules div{border:2px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:14px}.rules b{font-family:var(--fd);display:block;font-weight:600}
+.foot{text-align:center;font-size:13px;color:var(--soft)}
+@media(max-width:900px){.tape{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}form.j{grid-template-columns:repeat(3,minmax(0,1fr))}.rules{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.day{grid-template-columns:1fr}.next{order:-1}.ml{font-size:10px}.ml .hide{display:none}.tape{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}form.j{grid-template-columns:1fr 1fr}form.j .w3{grid-column:1/-1}.rules{grid-template-columns:1fr}.sched li{grid-template-columns:60px minmax(0,1fr)}.sched li .st{grid-column:2;justify-self:start}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--soft);font-size:12px;font-weight:800}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+</style></head><body>
+<div class="wrap">
+<header class="top">
+  <div><h1>Dany's Trading Desk</h1><p class="soft" id="clock">Pacific Time</p></div>
+  <div class="links">
+    <a class="btn" href="https://claude.ai/artifact/9ZE7X8wPuCaxYMEYn9VhyB">Market Desk ↗</a>
+    <a class="btn" href="https://claude.ai/artifact/BqZK7hjkWB9ihvoKuCQ4PL">Flow Desk ↗</a>
+  </div>
+</header>
+
+<section class="tile day" aria-label="Today's trading day">
+  <div>
+    <h2 id="phase">The trading day</h2>
+    <div class="ruler" id="ruler"></div>
+    <div class="legend"><span><i style="background:var(--sun)"></i>Setup windows</span><span><i style="background:var(--sky)"></i>Swing entry</span><span><i style="background:color-mix(in srgb,var(--lime) 30%,transparent)"></i>Market open</span><span><i style="border-style:dashed"></i>Scheduled report</span></div>
+  </div>
+  <div class="next" aria-live="polite"><span class="soft small">Next up</span><b id="cd">--:--</b><div class="what" id="nextwhat"></div><div class="small soft" id="nextnote"></div></div>
+</section>
+
+<section aria-label="Live quotes">
+  <div class="tape" id="tape"></div>
+  <div class="fresh soft" id="tapefresh"></div>
+</section>
+
+<div class="grid2">
+  <section class="tile" aria-labelledby="flowh">
+    <div class="top"><h2 id="flowh">Today's flow</h2><span class="soft small" id="flowasof"></span></div>
+    <p style="margin:10px 0 0;font-weight:700" id="flowhead"></p>
+    <div class="leans" id="leans"></div><div class="small soft" style="margin-top:6px">Bullish vs bearish single-leg premium since the open; multi-leg packages aren't counted.</div>
+    <ul class="prints" id="prints"></ul>
+    <div class="note" id="deskNote"></div>
+    <h3 style="margin-top:16px;font-size:18px">Earnings coming up</h3>
+    <div class="links" style="margin-top:8px" id="earn"></div>
+  </section>
+  <section class="tile" aria-labelledby="schh">
+    <div class="top"><h2 id="schh">Scheduled reports</h2><span class="soft small" id="schfresh"></span></div>
+    <ul class="sched" id="sched"></ul>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button id="fireFlow" class="pri" type="button">Run Flow Desk now</button><span class="small soft" id="fireMsg"></span></div>
+    <h3 style="margin-top:18px;font-size:18px">Recent Flow Desk runs</h3>
+    <div class="runs" id="runs"></div>
+  </section>
+</div>
+
+<section class="tile" aria-labelledby="jh">
+  <div class="top"><h2 id="jh">Trade journal</h2><span class="soft small" id="jstore">Saved in this browser</span></div>
+  <form class="j" id="jform" autocomplete="off">
+    <label>Date<input type="date" id="f_date" required></label>
+    <label>Window<select id="f_win"><option value="S1">Setup 1 (6:50–7:30)</option><option value="S2">Setup 2 (10:00–10:45)</option><option value="Swing">Swing (into close)</option><option value="Other">Outside windows</option></select></label>
+    <label>Ticker<input id="f_tk" value="QQQ" required maxlength="8"></label>
+    <label>Side<select id="f_side"><option value="call">Call</option><option value="put">Put</option></select></label>
+    <label class="w2">Contract<input id="f_con" placeholder="Dec 9 645C" maxlength="40"></label>
+    <label>Qty<input type="number" id="f_qty" min="1" step="1" value="1" required></label>
+    <label>Entry $<input type="number" id="f_in" min="0" step="0.01" required></label>
+    <label>Exit $<input type="number" id="f_out" min="0" step="0.01" placeholder="open"></label>
+    <label>Delta<input type="number" id="f_d" min="0" max="1" step="0.01" placeholder="0.40"></label>
+    <label>Spread $<input type="number" id="f_sp" min="0" step="0.01" placeholder="0.05"></label>
+    <label>Target R/R<input type="number" id="f_rr" min="0" step="0.1" placeholder="2"></label>
+    <label>5-min checks (of 4)<select id="f_ck"><option value="">—</option><option>4</option><option>3</option><option>2</option><option>1</option><option>0</option></select></label>
+    <label class="w3">Note<input id="f_note" maxlength="200" placeholder="Why I took it, what happened"></label>
+    <div class="gates" id="gates" aria-live="polite"></div>
+    <div class="w6" style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" type="submit" id="f_save">Log trade</button><button type="button" id="f_cancel" hidden>Cancel edit</button><button type="button" id="f_copy">Copy as CSV</button><span class="small soft" id="f_msg" style="align-self:center"></span></div>
+  </form>
+  <div class="stats" id="stats"></div>
+  <div id="jlist"></div>
+</section>
+
+<section class="tile" aria-labelledby="rh">
+  <h2 id="rh">My rules</h2>
+  <div class="rules">
+    <div><b>Decision stack</b>Technicals → Macro → Entry trigger.</div>
+    <div><b>Setup 1 · 6:50–7:30</b>Half size, best signal in the window.</div>
+    <div><b>Setup 2 · 10:00–10:45</b>Full size; half size if counter-trend. Counter-trend puts in a bull regime go here only.</div>
+    <div><b>Entry: 3 of 4 on the 5-min</b>EMA 9/21 stack · RSI &gt;55 calls / &lt;45 puts · MACD histogram · VWAP/volume.</div>
+    <div><b>Contract gates</b>Premium ≤ $2.50 · delta 0.30–0.50 · R/R ≥ 2:1 · spread &lt; $0.15 calls / &lt; $0.20 puts.</div>
+    <div><b>Exit</b>12:45 PM default (flexible). Broker backstop 1:15 PM. NFP/CPI mornings: half size, no entry in the first 5–10 min.</div>
+  </div>
+</section>
+<p class="foot">Quotes and schedule refresh live from your Robinhood and Claude Code connectors when this page has them; otherwise it shows the last snapshot. Analysis and record-keeping only: nothing here places orders.</p>
+</div>
+
+<script id="snap" type="application/json">{"asof":"Mon Dec 7, 10:55 AM PT","quotes":[{"s":"QQQ","last":642.95,"prev":654.41},{"s":"SPY","last":720.12,"prev":728.08},{"s":"IWM","last":null,"prev":null},{"s":"SPX","last":7212.96,"prev":null},{"s":"VIX","last":23.82,"prev":null}],
+"flow":{"asof":"Flow Desk · Mon Dec 7, 7:45 AM PT","head":"A giant SPY put hedge looks cashed in and moved lower: 30,000 Dec 10 730/715 put spreads against 60,000 Dec 9 715/705 at 7:14. QQQ, SPY and IWM lean bullish (puts being sold below); SPX is mixed.",
+"leans":[{"tk":"QQQ","lean":"bull","b":7.37,"r":3.31},{"tk":"SPX","lean":"mixed","b":0.58,"r":0.74},{"tk":"SPY","lean":"bull","b":5.0,"r":2.22},{"tk":"IWM","lean":"bull","b":0.73,"r":0},{"tk":"AVGO","lean":"bull","b":2.13,"r":0.02},{"tk":"TSLA","lean":"mixed","b":3.59,"r":2.88},{"tk":"AMD","lean":"mixed","b":2.25,"r":1.69},{"tk":"NVDA","lean":"mixed","b":2.72,"r":2.58}],
+"prints":[{"dir":"bull","t":"QQQ Dec 18 630P sold at bid, three waves, partly sweep","p":"~$2.2M","tm":"6:50"},{"dir":"bull","t":"QQQ Dec 18 670C bought, 2,500 lots near the morning high","p":"~$1.24M","tm":"7:06"},{"dir":"bull","t":"SPY Dec 16 680P sold at bid (maybe new)","p":"~$1.19M","tm":"6:32"},{"dir":"bull","t":"AVGO Dec 18 307.5C bought, 74 quick hits (earnings Wed)","p":"~$1.15M","tm":"6:49"},{"dir":"bear","t":"AMD Dec 18 410P bought, 33 quick hits near the high","p":"~$933K","tm":"7:41"}]},
+"note":"Midday was skipped today at your request; it runs again tomorrow at 9:41. Before the close (12:00) works from this morning's After the open report.",
+"earn":["AVGO · Wed Dec 9","ORCL · Mon Dec 14","MU · Thu Dec 17"],
+"runs":[{"d":"Mon Dec 7 · 7:45 AM","h":"SPY put hedge rolled lower (~$19M / ~$9.5M); QQQ, SPY, IWM lean bullish."},{"d":"Thu Dec 3 · after close","h":"Rally met with hedges: SPY 730/715 put spreads, SPX Dec 18 collar. AMD flipped bearish."},{"d":"Thu Dec 3 · 6:37 AM","h":"Quiet two-way open; AMD put sellers, SPX same-day calls sold."},{"d":"Wed Dec 2 · 7:30 AM","h":"Early fade; AVGO Dec 11 calls ~$2.1M ahead of earnings; QQQ flipped bearish."},{"d":"Tue Dec 1 · 12:08 PM","h":"Rally day; SPX floor hedges ~$7.1M of Dec 11 puts near the highs."}],
+"sched":[{"id":"trig_01Ni7KMHiyuRq4fxzjvoBSWo","n":"Pre-market brief","tm":"6:15","h":375,"d":"Overnight, levels, patterns, lean"},{"id":"trig_01QPqvgrE7Muqzv52kfHPzc5","n":"After the open","tm":"6:50","h":410,"d":"Direction + flow for Setup 1"},{"id":"trig_013JLC1gqKVwkCGDmGWgkxjZ","n":"Midday","tm":"9:41","h":581,"d":"Morning scorecard, Setup 2 lean"},{"id":"trig_013tbXHDWDTwVwX81zwYpdUM","n":"Before the close","tm":"12:00","h":720,"d":"Last hour + swing ideas"},{"id":"trig_01Eynx6mf1PdbWsjLab64Rxm","n":"Flow Desk","tm":"any","h":null,"d":"On demand: unusual options flow"},{"id":"trig_01UDCCJZmHgjxvqbwmqWtydQ","n":"Weekend prep","tm":"Sun 7p","h":null,"d":"The week's plan, levels, A-day"}],
+"skips":{"2026-12-07":["trig_013JLC1gqKVwkCGDmGWgkxjZ"]}}</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let SNAP=JSON.parse($('snap').textContent);
+const f2=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=v=>(v<0?'−$':'$')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:0});
+
+/* ---- Pacific time ---- */
+function pt(d){const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour12:false,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(d||new Date());const o={};p.forEach(x=>o[x.type]=x.value);const h=+o.hour%24;return{wd:o.weekday,ymd:o.year+'-'+o.month+'-'+o.day,min:h*60+ +o.minute,sec:+o.second}}
+const hm=m=>{const h=Math.floor(m/60),mm=m%60;return (h%12||12)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM')};
+const T0=360,T1=810; /* 6:00 AM – 1:30 PM PT */
+const X=m=>((m-T0)/(T1-T0)*100).toFixed(2)+'%';
+const WINS=[{a:390,b:780,c:'rth',l:''},{a:410,b:450,c:'s1',l:'Setup 1'},{a:600,b:645,c:'s2',l:'Setup 2'},{a:750,b:780,c:'sw',l:'Swing'}];
+const REPS=[{m:375,l:'Pre-mkt brief',id:'trig_01Ni7KMHiyuRq4fxzjvoBSWo'},{m:410,l:'After open',id:'trig_01QPqvgrE7Muqzv52kfHPzc5'},{m:581,l:'Midday',id:'trig_013JLC1gqKVwkCGDmGWgkxjZ'},{m:720,l:'Before close',id:'trig_013tbXHDWDTwVwX81zwYpdUM'}];
+const EVS=[{m:390,l:'Open 6:30',r:'b'},{m:765,l:'Exit 12:45',r:'b'},{m:780,l:'Close 1:00',r:'c'}];
+const EVENTS=[{m:375,w:'Pre-market brief lands'},{m:390,w:'Market opens'},{m:410,w:'Setup 1 window opens',n:'Half size. After the open report lands.'},{m:450,w:'Setup 1 window closes'},{m:581,w:'Midday report'},{m:600,w:'Setup 2 window opens',n:'Full size; half if counter-trend.'},{m:645,w:'Setup 2 window closes'},{m:720,w:'Before the close report',n:'Swing ideas for the last 30 minutes.'},{m:750,w:'Swing entry window opens'},{m:765,w:'Default exit (12:45)',n:'Flexible: your call per trade.'},{m:780,w:'Market closes'},{m:795,w:'Broker backstop'}];
+function skipped(id,ymd){return (SNAP.skips&&SNAP.skips[ymd]||[]).includes(id)}
+function drawRuler(){
+  const n=pt();let h='';
+  WINS.forEach(w=>{h+='<div class="win '+w.c+'" style="left:'+X(w.a)+';width:calc('+X(w.b)+' - '+X(w.a)+')"></div>';if(w.l)h+='<div class="wl" style="left:'+X(w.a)+';width:calc('+X(w.b)+' - '+X(w.a)+')">'+w.l+'</div>'});
+  let html='<div class="track">'+h+'</div>';
+  REPS.forEach((r,i)=>{const sk=skipped(r.id,n.ymd);html+='<div class="mk rep" style="left:'+X(r.m)+'"></div><div class="ml '+(i===1?'a2':'a')+'" style="left:'+X(r.m)+'">'+(sk?'<s>':'')+hm(r.m).replace(' AM','').replace(' PM','')+(sk?'</s>':'')+' <span class="hide">'+r.l+(sk?' (skipped)':'')+'</span></div>'});
+  EVS.forEach(e=>{html+='<div class="mk ev" style="left:'+X(e.m)+'"></div><div class="ml '+e.r+'" style="left:'+X(e.m)+'">'+e.l+'</div>'});
+  const wk=n.wd!=='Sat'&&n.wd!=='Sun';
+  if(wk&&n.min>=T0&&n.min<=T1)html+='<div class="needle" style="left:'+X(n.min+n.sec/60)+'" title="Now"></div>';
+  $('ruler').innerHTML=html;
+}
+function tick(){
+  const n=pt(),now=new Date();
+  $('clock').textContent=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}).format(now)+' PT';
+  const wk=n.wd!=='Sat'&&n.wd!=='Sun',m=n.min+n.sec/60;
+  let ph='Market closed';
+  if(wk){if(m<390)ph='Pre-market';else if(m<410)ph='Open, before Setup 1';else if(m<450)ph='Setup 1 window is open';else if(m<600)ph='Between windows';else if(m<645)ph='Setup 2 window is open';else if(m<750)ph='Afternoon, manage open trades';else if(m<780)ph='Swing entry window';else if(m<795)ph='Closed, backstop pending';else ph='Market closed for the day'}
+  else ph='Weekend · prep runs Sunday 7:00 PM';
+  $('phase').textContent=ph;
+  const nx=wk?EVENTS.find(e=>e.m>m&&!(e.w==='Midday report'&&skipped('trig_013JLC1gqKVwkCGDmGWgkxjZ',n.ymd))):null;
+  if(nx){const s=Math.round((nx.m-m)*60),hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;$('cd').textContent=(hh?hh+':'+String(mm).padStart(2,'0'):mm)+':'+String(ss).padStart(2,'0');$('nextwhat').textContent=nx.w;$('nextnote').textContent='at '+hm(nx.m)+' PT'+(nx.n?' · '+nx.n:'')}
+  else{$('cd').textContent=n.wd==='Sat'||n.wd==='Sun'?'Weekend':'Done';$('nextwhat').textContent=n.wd==='Fri'||n.wd==='Sat'||n.wd==='Sun'?'Weekend prep, Sun 7:00 PM':'Pre-market brief, 6:15 AM';$('nextnote').textContent='Next trading session'}
+  if(n.sec===0||!$('ruler').firstChild)drawRuler();
+}
+
+/* ---- Tape ---- */
+const Q={};SNAP.quotes.forEach(q=>Q[q.s]=Object.assign({},q));
+function drawTape(){
+  $('tape').innerHTML=['QQQ','SPY','IWM','SPX','VIX'].map(s=>{const q=Q[s]||{};const has=q.last!=null;const ch=has&&q.prev?q.last-q.prev:null,pc=ch!=null?ch/q.prev*100:null;
+    return '<div class="q"><div class="s">'+s+'</div><div class="l">'+(has?f2(q.last):'—')+'</div><div class="c '+(ch==null?'soft':ch>=0?'up':'down')+'">'+(ch==null?(s==='VIX'?'volatility':s==='SPX'?'index level':'no quote'):(ch>=0?'+':'−')+f2(Math.abs(ch))+' ('+(pc>=0?'+':'−')+Math.abs(pc).toFixed(2)+'%)')+'</div></div>'}).join('');
+}
+$('tapefresh').textContent='Snapshot from '+SNAP.asof+'. Live quotes appear here when Robinhood is connected to this page.';
+
+/* ---- Flow + notes ---- */
+function drawFlow(){
+  const F=SNAP.flow;$('flowasof').textContent=F.asof;$('flowhead').textContent=F.head;
+  $('leans').innerHTML=F.leans.map(l=>{const t=l.b+l.r,bp=t?l.b/t*100:50;return '<div class="ln"><div class="t"><span>'+esc(l.tk)+'</span><span class="chip '+esc(l.lean)+'" style="font-size:12px;padding:1px 8px">'+(l.lean==='bull'?'Bullish':l.lean==='bear'?'Bearish':'Mixed')+'</span></div><div class="tug"><i class="b" style="width:'+bp.toFixed(0)+'%"></i><i class="r" style="width:'+(100-bp).toFixed(0)+'%"></i></div><div class="small num"><span class="up">$'+Number(l.b).toFixed(1)+'M</span> <span class="soft">vs</span> <span class="down">$'+Number(l.r).toFixed(1)+'M</span></div></div>'}).join('');
+  $('prints').innerHTML=F.prints.map(p=>'<li><span class="dot '+esc(p.dir)+'"></span><span>'+esc(p.t)+' <span class="soft">· '+esc(p.tm)+'</span></span><span class="num">'+esc(p.p)+'</span></li>').join('');
+  $('deskNote').textContent=SNAP.note||'';$('deskNote').hidden=!SNAP.note;
+  $('earn').innerHTML=(SNAP.earn||[]).map(e=>'<span class="chip">'+esc(e)+'</span>').join('');
+  $('runs').innerHTML=(SNAP.runs||[]).map(r=>'<div><b>'+esc(r.d)+'</b> · '+esc(r.h)+'</div>').join('');
+}
+
+/* ---- Schedule ---- */
+let LIVE=null;
+function drawSched(){
+  const n=pt();
+  $('sched').innerHTML=SNAP.sched.map(s=>{const L=LIVE&&LIVE[s.id];let st,cl;
+    if(skipped(s.id,n.ymd)){st='Skipped today';cl='skip'}
+    else if(L){if(!L.enabled){st='Paused';cl='off'}else if(L.last_run&&/FAILED/.test(L.last_run.status||'')){st='Last run failed';cl='bad'}else{st=L.next_run_at?'Next '+fmtNext(L.next_run_at):'On demand';cl='ok'}}
+    else{st=s.tm==='any'?'On demand':/^Sun/.test(s.tm)?'Sundays':'Weekdays';cl='ok'}
+    return '<li><span class="tm">'+esc(s.tm)+'</span><span><span class="n">'+esc(s.n)+'</span><br><span class="d">'+esc(s.d)+(L&&L.last_run&&L.last_run.fired_at?' · last ran '+fmtNext(L.last_run.fired_at):'')+'</span></span><span class="st '+cl+'">'+esc(st)+'</span></li>'}).join('');
+}
+function fmtNext(iso){const d=new Date(iso);if(isNaN(d))return '';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',weekday:'short',hour:'numeric',minute:'2-digit'}).format(d)}
+$('schfresh').textContent='Times in PT';
+
+/* ---- Journal ---- */
+const LK='tdesk.trades.v1';let TR=[],DB=null,UID=null,editId=null;
+function loadLocal(){try{TR=JSON.parse(localStorage.getItem(LK)||'[]')}catch(e){TR=[]}}
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(TR))}catch(e){}}
+function gates(t){const g=[];const prem=+t.entry;
+  g.push({k:'Premium ≤ $2.50',v:t.entry===''||t.entry==null?null:prem<=2.5});
+  g.push({k:'Delta 0.30–0.50',v:t.delta===''||t.delta==null?null:(+t.delta>=.3&&+t.delta<=.5)});
+  g.push({k:'R/R ≥ 2:1',v:t.rr===''||t.rr==null?null:+t.rr>=2});
+  g.push({k:'Spread < $'+(t.side==='put'?'0.20':'0.15'),v:t.spread===''||t.spread==null?null:+t.spread<(t.side==='put'?.2:.15)});
+  g.push({k:'3 of 4 checks',v:t.checks===''||t.checks==null?null:+t.checks>=3});
+  g.push({k:'In a window',v:t.win!=='Other'});return g}
+const gHtml=g=>g.map(x=>'<span class="g '+(x.v==null?'na':x.v?'pass':'fail')+'">'+(x.v==null?'○ ':x.v?'✓ ':'✗ ')+esc(x.k)+'</span>').join('');
+const pnl=t=>t.exit===''||t.exit==null?null:(+t.exit-+t.entry)*(+t.qty||1)*100;
+function readForm(){return{date:$('f_date').value,win:$('f_win').value,tk:$('f_tk').value.trim().toUpperCase(),side:$('f_side').value,con:$('f_con').value.trim(),qty:+$('f_qty').value||1,entry:$('f_in').value,exit:$('f_out').value,delta:$('f_d').value,spread:$('f_sp').value,rr:$('f_rr').value,checks:$('f_ck').value,note:$('f_note').value.trim()}}
+function showGates(){$('gates').innerHTML=gHtml(gates(readForm()))}
+function todayPT(){return pt().ymd}
+function resetForm(){$('jform').reset();$('f_date').value=todayPT();$('f_tk').value='QQQ';$('f_qty').value=1;editId=null;$('f_save').textContent='Log trade';$('f_cancel').hidden=true;showGates()}
+function drawJournal(){
+  const rows=TR.slice().sort((a,b)=>(b.date+(b.ts||'')).localeCompare(a.date+(a.ts||'')));
+  const closed=rows.filter(t=>pnl(t)!=null),wins=closed.filter(t=>pnl(t)>0),net=closed.reduce((s,t)=>s+pnl(t),0);
+  const full=rows.filter(t=>gates(t).every(x=>x.v!==false)).length;
+  $('stats').innerHTML=[['Trades',rows.length],['Open',rows.length-closed.length],['Win rate',closed.length?Math.round(wins.length/closed.length*100)+'%':'—'],['Net P&L',closed.length?'<span class="'+(net>=0?'up':'down')+'">'+money(net)+'</span>':'—'],['Followed all gates',rows.length?Math.round(full/rows.length*100)+'%':'—']].map(s=>'<div class="stat"><b>'+s[1]+'</b><small>'+s[0]+'</small></div>').join('');
+  if(!rows.length){$('jlist').innerHTML='<div class="empty">No trades logged yet. Fill in the form above after you enter a trade; add the exit price when you close it.</div>';return}
+  $('jlist').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Window</th><th>Trade</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Gates</th><th>Note</th><th></th></tr></thead><tbody>'+rows.map(t=>{const p=pnl(t),g=gates(t),bad=g.filter(x=>x.v===false);
+    return '<tr><td data-l="Date" class="num">'+esc(t.date)+'</td><td data-l="Window">'+esc(t.win)+'</td><td data-l="Trade"><b>'+esc(t.tk)+'</b> '+esc(t.side)+(t.con?' · '+esc(t.con):'')+'</td><td data-l="Qty" class="r">'+esc(t.qty)+'</td><td data-l="Entry" class="r">$'+f2(t.entry)+'</td><td data-l="Exit" class="r">'+(t.exit===''||t.exit==null?'<span class="chip mixed" style="font-size:12px">open</span>':'$'+f2(t.exit))+'</td><td data-l="P&L" class="r '+(p==null?'':p>=0?'up':'down')+'">'+(p==null?'':money(p))+'</td><td data-l="Gates">'+(bad.length?'<span class="g fail">✗ '+esc(bad.map(x=>x.k).join(', '))+'</span>':'<span class="g pass">✓ ok</span>')+'</td><td data-l="Note">'+esc(t.note)+'</td><td><button type="button" class="x" data-e="'+esc(t.id)+'">Edit</button> <button type="button" class="x" data-d="'+esc(t.id)+'">Delete</button></td></tr>'}).join('')+'</tbody></table></div>';
+}
+async function persist(t,del){
+  if(DB&&UID){try{const ref=DB.collection('data/users/'+UID).doc(t.id);if(del)await ref.delete();else await ref.set(t);return}catch(e){$('f_msg').textContent=e&&e.code==='quota_exceeded'?'Storage is full: delete old trades.':'Could not save to your account; kept in this browser.'}}
+  saveLocal();
+}
+$('jform').addEventListener('input',showGates);
+$('jform').addEventListener('submit',async e=>{e.preventDefault();const t=readForm();if(!t.date||!t.tk||t.entry===''){$('f_msg').textContent='Date, ticker and entry are needed.';return}
+  if(editId){const o=TR.find(x=>x.id===editId);Object.assign(o,t);await persist(o);$('f_msg').textContent='Trade updated.'}
+  else{t.id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);t.ts=new Date().toISOString();TR.push(t);await persist(t);$('f_msg').textContent='Trade logged.'}
+  saveLocal();drawJournal();resetForm()});
+$('f_cancel').addEventListener('click',()=>{resetForm();$('f_msg').textContent=''});
+$('jlist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){const t=TR.find(x=>x.id===b.dataset.e);if(!t)return;editId=t.id;$('f_date').value=t.date;$('f_win').value=t.win;$('f_tk').value=t.tk;$('f_side').value=t.side;$('f_con').value=t.con||'';$('f_qty').value=t.qty;$('f_in').value=t.entry;$('f_out').value=t.exit||'';$('f_d').value=t.delta||'';$('f_sp').value=t.spread||'';$('f_rr').value=t.rr||'';$('f_ck').value=t.checks||'';$('f_note').value=t.note||'';$('f_save').textContent='Save changes';$('f_cancel').hidden=false;showGates();$('jform').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(b.dataset.d){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Sure?';setTimeout(()=>{b.dataset.armed='';b.textContent='Delete'},3000);return}
+    const t=TR.find(x=>x.id===b.dataset.d);TR=TR.filter(x=>x.id!==b.dataset.d);saveLocal();drawJournal();if(t)await persist(t,true)}});
+$('f_copy').addEventListener('click',async()=>{const H=['date','win','tk','side','con','qty','entry','exit','delta','spread','rr','checks','pnl','note'];
+  const csv=[H.join(',')].concat(TR.map(t=>H.map(k=>{const v=k==='pnl'?(pnl(t)??''):(t[k]??'');return /[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':v}).join(','))).join('\n');
+  try{await navigator.clipboard.writeText(csv);$('f_msg').textContent='Copied '+TR.length+' trades as CSV.'}catch(e){$('f_msg').textContent='Copy was blocked by the browser.'}});
+
+/* ---- first paint ---- */
+loadLocal();resetForm();drawTape();drawFlow();drawSched();drawJournal();tick();setInterval(tick,1000);
+
+/* ---- live: db (journal + snapshot) ---- */
+(async()=>{try{const db=await claude.use('db');if(!db)return;const user=await claude.use('user');const id=user?await user.id():null;
+  db.doc('desk/snapshot').onSnapshot(s=>{if(s.exists){const d=s.data();if(d&&d.flow){SNAP=Object.assign({},SNAP,JSON.parse(JSON.stringify(d)));drawFlow();drawSched();drawRuler()}}},()=>{});
+  if(!id)return;DB=db;UID=id;$('jstore').textContent='Saved to your account';
+  const local=TR.slice();let first=true;const timer=setTimeout(()=>{$('jstore').textContent='Your saved trades can’t be reached yet; showing this browser’s copy'},10000);
+  db.collection('data/users/'+id).onSnapshot(async q=>{if(!q.metadata.fromCache)clearTimeout(timer);
+    if(first&&!q.metadata.fromCache){first=false;const have=new Set(q.docs.map(d=>d.id));for(const t of local)if(!have.has(t.id)){try{await db.collection('data/users/'+id).doc(t.id).set(t)}catch(e){}}}
+    const remote=q.docs.map(d=>Object.assign({},d.data()));if(remote.length||!q.metadata.fromCache){const ids=new Set(remote.map(t=>t.id));TR=remote.concat(TR.filter(t=>!ids.has(t.id)&&first));saveLocal();drawJournal()}},
+    e=>{clearTimeout(timer);DB=null;$('jstore').textContent='Saved in this browser'});
+}catch(e){}})();
+
+/* ---- live: connectors ---- */
+(async()=>{let mcp=null;try{mcp=await claude.use('mcp')}catch(e){}
+  if(!mcp){$('fireFlow').disabled=true;$('fireMsg').textContent='Open this page in Claude to run reports from here.';return}
+  const pay=r=>{let p=r&&r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p};
+  const stamp=r=>{const t=r&&r.cache?new Date(r.cache.storedAt):new Date();return new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(t)};
+  const why=e=>e&&e.code==='needs_reauth'?'Reconnect {s} in claude.ai Settings → Connectors.':e&&e.code==='server_not_connected'?'Add {s} in claude.ai Settings → Connectors.':e&&(e.code==='not_in_manifest'||e.code==='blocked_by_policy')?'{s} is turned off for this page.':e&&e.code==='approval_required'?'{s} needs your approval.':'{s} did not answer; showing the last data.';
+  mcp.watchTool('Robinhood','get_equity_quotes',{symbols:['QQQ','SPY','IWM']},ev=>{
+    if(ev.type==='data'){const p=pay(ev.result);const rs=(p&&p.data&&p.data.results)||[];rs.forEach(r=>{const q=r.quote||{};if(!Q[r.symbol])return;Q[r.symbol].last=+q.last_trade_price;Q[r.symbol].prev=+(q.adjusted_previous_close||q.previous_close)});drawTape();$('tapefresh').textContent='Live from Robinhood · updated '+stamp(ev.result)+' PT'}
+    else $('tapefresh').textContent=why(ev.error).replace('{s}','Robinhood')+' Snapshot: '+SNAP.asof+'.'},{refetchInterval:30000});
+  mcp.watchTool('Robinhood','get_index_quotes',{symbols:['SPX','VIX']},ev=>{
+    if(ev.type==='data'){const p=pay(ev.result);((p&&p.data&&p.data.quotes)||[]).forEach(q=>{if(Q[q.symbol]){Q[q.symbol].last=+q.value;Q[q.symbol].prev=null}});drawTape()}},{refetchInterval:30000});
+  mcp.watchTool('Claude Code Remote','list_triggers',{limit:50},ev=>{
+    if(ev.type==='data'){const p=pay(ev.result);const arr=(p&&p.data)||[];LIVE={};arr.forEach(t=>{LIVE[t.id]=t});drawSched();$('schfresh').textContent='Live · '+stamp(ev.result)+' PT'}
+    else $('schfresh').textContent=why(ev.error).replace('{s}','Claude Code');},{refetchInterval:120000});
+  let armed=false;
+  $('fireFlow').addEventListener('click',async()=>{if(!armed){armed=true;$('fireFlow').textContent='Tap again to run it';setTimeout(()=>{armed=false;$('fireFlow').textContent='Run Flow Desk now'},4000);return}
+    armed=false;$('fireFlow').disabled=true;$('fireFlow').textContent='Starting…';
+    try{await mcp.callTool('Claude Code Remote','fire_trigger',{trigger_id:'trig_01Eynx6mf1PdbWsjLab64Rxm'});$('fireMsg').textContent='Flow Desk started. It takes about 3 minutes; you’ll get a notification.'}
+    catch(e){$('fireMsg').textContent=e&&e.code==='approval_required'?'It needs your approval: tap again and allow it.':e&&(e.code==='server_unavailable'||e.code==='upstream_error')?'No clear answer: check your notifications before trying again.':why(e).replace('{s}','Claude Code')}
+    $('fireFlow').disabled=false;$('fireFlow').textContent='Run Flow Desk now'});
+})();
+}
+</script>
+</body></html>
