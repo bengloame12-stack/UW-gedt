@@ -85,6 +85,7 @@ button:focus-visible,a.btn:focus-visible{outline:3px solid var(--sky);outline-of
 .flow th{text-align:left;font-size:12px;color:var(--soft);padding:5px 8px;border-bottom:2px solid var(--ink);white-space:nowrap}
 .flow td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}.flow td.r{text-align:right}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);vertical-align:-1px;margin-right:6px}.dot.bull{background:var(--lime)}.dot.bear{background:var(--coral)}.dot.neutral{background:var(--sun)}
+.act{display:inline-block;font:700 12.5px var(--fd);padding:1px 9px;border-radius:999px;border:2px solid var(--ink);margin-bottom:3px;white-space:nowrap}.act.bull{background:#CFF1BE;color:#17310E}.act.bear{background:#FFD0CA;color:#5A1A12}.act.neutral{background:#FFE9A8;color:#3A2A00}
 .tag{font:800 10.5px var(--fb);padding:1px 6px;border-radius:6px;border:1.5px solid var(--soft);color:var(--soft);margin-left:4px;white-space:nowrap}
 .scroll{overflow-x:auto;max-height:520px;overflow-y:auto}
 .empty{padding:16px;text-align:center;color:var(--soft);border:2px dashed var(--line);border-radius:14px;margin-top:10px}
@@ -153,8 +154,8 @@ button:focus-visible,a.btn:focus-visible{outline:3px solid var(--sky);outline-of
 <section class="tile" aria-labelledby="flh">
   <div class="hd"><h2 id="flh">Big options flow today · 0–3 weeks</h2>
     <div class="seg" role="group" aria-label="Filter flow"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f="bull" aria-pressed="false">Bullish</button><button type="button" data-f="bear" aria-pressed="false">Bearish</button></div></div>
-  <div class="small soft" style="margin-top:4px">Unusual Whales alerts of $250K or more, on contracts expiring within 3 weeks. Side is read from where it filled: calls bought at the ask lean bullish, puts bought at the ask lean bearish.</div>
-  <div class="scroll"><table class="flow stack"><thead><tr><th>Time</th><th>Contract</th><th class="r">Premium</th><th>Fill</th><th>Why it flagged</th></tr></thead><tbody id="flow"></tbody></table></div>
+  <div class="small soft" style="margin-top:4px">Unusual Whales alerts of $250K or more, on contracts expiring within 3 weeks. Buying or selling is read from where it filled: mostly at the ask means the trader was buying, mostly at the bid means selling. Call buying and put selling lean bullish; put buying and call selling lean bearish.</div>
+  <div class="scroll"><table class="flow stack"><thead><tr><th>Time</th><th>Contract</th><th class="r">Premium</th><th>Filled at</th><th>Why it flagged</th></tr></thead><tbody id="flow"></tbody></table></div>
   <div class="empty" id="flowempty" hidden></div>
 </section>
 
@@ -356,7 +357,8 @@ function flowRow(a){
   const ask=+a.total_ask_side_prem||0,bid=+a.total_bid_side_prem||0,tot=+a.total_premium||0,sh=ask+bid?ask/(ask+bid):.5,call=a.type==='call';
   const dir=sh>=.6?(call?'bull':'bear'):sh<=.4?(call?'bear':'bull'):'neutral';
   const ex=a.expiry?a.expiry.slice(5).replace('-','/').replace(/^0/,''):'';
-  return{a,dir,tot,sh,t:new Date(a.created_at||a.start_time),con:a.ticker+' '+ex+' '+(+a.strike)+(call?'C':'P'),zero:a.expiry===pt().ymd};
+  const act=(call?'Call':'Put')+(sh>=.6?' buying':sh<=.4?' selling':', unclear side');
+  return{a,dir,act,tot,sh,t:new Date(a.created_at||a.start_time),con:a.ticker+' '+ex+' '+(+a.strike)+(call?'C':'P'),zero:a.expiry===pt().ymd};
 }
 function drawFlow(){
   const tb=$('flow'),em=$('flowempty');
@@ -365,7 +367,7 @@ function drawFlow(){
   if(FF==='idx')rows=rows.filter(r=>IDXT.has(r.a.ticker));else if(FF==='bull'||FF==='bear')rows=rows.filter(r=>r.dir===FF);
   rows.sort((a,b)=>b.t-a.t);rows=rows.slice(0,40);
   em.hidden=!!rows.length;em.textContent=FLOW.length?'Nothing matches this filter yet today.':'No alerts of $250K+ expiring within 3 weeks yet today.';
-  tb.innerHTML=rows.map(r=>'<tr><td class="num">'+esc(tPT(r.t).replace(/:\d\d /,' '))+'</td><td class="w"><span class="dot '+r.dir+'"></span><b>'+esc(r.con)+'</b>'+(r.zero?'<span class="tag">0DTE</span>':'')+(r.a.has_sweep?'<span class="tag">SWEEP</span>':'')+(r.a.has_floor?'<span class="tag">FLOOR</span>':'')+'<div class="small soft">stock '+esc(f2(r.a.underlying_price))+' · fill $'+esc(r.a.price)+'</div></td><td class="r num"><b>'+mny(r.tot)+'</b></td><td class="small">'+Math.round(r.sh*100)+'% at ask</td><td class="small w">'+esc(RULES[r.a.alert_rule]||r.a.alert_rule||'')+'</td></tr>').join('');
+  tb.innerHTML=rows.map(r=>'<tr><td class="num">'+esc(tPT(r.t).replace(/:\d\d /,' '))+'</td><td class="w"><span class="act '+r.dir+'">'+esc(r.act)+' · '+(r.dir==='bull'?'bullish':r.dir==='bear'?'bearish':'neutral')+'</span><br><b>'+esc(r.con)+'</b>'+(r.zero?'<span class="tag">0DTE</span>':'')+(r.a.has_sweep?'<span class="tag">SWEEP</span>':'')+(r.a.has_floor?'<span class="tag">FLOOR</span>':'')+'<div class="small soft">stock '+esc(f2(r.a.underlying_price))+' · fill $'+esc(r.a.price)+'</div></td><td class="r num"><b>'+mny(r.tot)+'</b></td><td class="small">'+(r.sh>=.5?Math.round(r.sh*100)+'% at the ask':Math.round((1-r.sh)*100)+'% at the bid')+'</td><td class="small w">'+esc(RULES[r.a.alert_rule]||r.a.alert_rule||'')+'</td></tr>').join('');
 }
 
 /* ---------- render ---------- */
@@ -379,7 +381,7 @@ let SAMPLE=null,lastRead=0,reading=false,ac=null,backoff=0;
 function context(){
   const n=pt(),q=calc('QQQ'),s=calc('SPY');const pick=c=>c&&{last:+c.price.toFixed(2),chg_pct:c.lv.prevClose?+((c.price/c.lv.prevClose-1)*100).toFixed(2):null,vwap:+c.lv.vwap.toFixed(2),or_high:c.lv.orH,or_low:c.lv.orL,day_high:c.lv.dH,day_low:c.lv.dL,prev_close:c.lv.prevClose,prior_day_high:c.lv.pH,prior_day_low:c.lv.pL,ema9:+c.e9[c.e9.length-1].toFixed(2),ema21:+c.e21[c.e21.length-1].toFixed(2),rsi14:c.rsi&&+c.rsi.toFixed(1),macd_hist:(c.hUp?'rising':'falling'),last_bar_volume_vs_avg:c.vr&&+c.vr.toFixed(2),call_checks:c.cs+'/4',put_checks:c.ps+'/4',session:c.isToday?'today':'last session '+c.day};
   const t=TIDE.length?TIDE[TIDE.length-1]:null,tb=TIDE.length?TIDE[Math.max(0,TIDE.length-7)]:null;
-  const fl=(FLOW||[]).map(flowRow).filter(r=>Date.now()-r.t<3600e3).sort((a,b)=>b.tot-a.tot).slice(0,8).map(r=>({time:tPT(r.t),contract:r.con,premium:mny(r.tot),lean:r.dir,ask_share:Math.round(r.sh*100)+'%'}));
+  const fl=(FLOW||[]).map(flowRow).filter(r=>Date.now()-r.t<3600e3).sort((a,b)=>b.tot-a.tot).slice(0,8).map(r=>({time:tPT(r.t),contract:r.con,premium:mny(r.tot),lean:r.dir,action:r.act,ask_share:Math.round(r.sh*100)+'%'}));
   return{time_pt:hm(n.min)+' '+n.wd,phase:phase(n)[0],QQQ:pick(q),SPY:pick(s),SPX_chart:pick(calc('SPX')),VIX:Q.VIX&&Q.VIX.last,SPX:Q.SPX&&Q.SPX.last,market_tide:t&&{net_call_premium:mny(t.c),net_put_premium:mny(t.p),calls_change_30m:mny(t.c-tb.c),puts_change_30m:mny(t.p-tb.p)},big_flow_last_hour:fl,data:LIVE?'live':'snapshot from '+tPT(SNAPTIME)};
 }
 const RULESTXT='Trader rules (PT): Setup 1 window 6:50–7:30 half size; Setup 2 window 10:00–10:45 full size (half if counter-trend); entry needs 3 of 4 on the 5-min chart (EMA 9/21 stack, RSI >55 calls / <45 puts, MACD histogram direction, VWAP + volume); contract gates premium ≤ $2.50, delta 0.30–0.50, R/R ≥ 2:1, spread < $0.15 calls / < $0.20 puts; default exit 12:45 (flexible), broker backstop 1:15.';
