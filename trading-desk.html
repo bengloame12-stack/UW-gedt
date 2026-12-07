@@ -123,6 +123,8 @@ select{font:600 13px var(--fd);min-height:34px;padding:3px 8px;border:2px solid 
 .card .lv3{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 12.5px var(--fm);margin-top:4px}
 .card ul{margin:4px 0 0;padding-left:18px;font-size:13.5px}.card .cl{font-size:13.5px;margin-top:4px;font-style:italic}
 @media(max-width:1000px){.rd3,.sw2{grid-template-columns:1fr}}
+
+.sigmore{width:100%;justify-content:center;margin-top:8px;min-height:34px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -155,7 +157,8 @@ select{font:600 13px var(--fd);min-height:34px;padding:3px 8px;border:2px solid 
     <section class="tile" aria-labelledby="sgh">
       <div class="hd"><h2 id="sgh">Possible setups today</h2><span class="small soft" id="sgsym">QQQ</span></div>
       <ul class="sigs" id="sigs"></ul>
-      <div class="small soft" style="margin-top:8px">Marked when your 5-min checklist first reaches 3 of 4. A setup ends when it drops to 1 of 4, price closes back across VWAP, or at 12:45. Solid markers fall inside your setup windows. These are possible setups, not orders.</div>
+      <button type="button" class="sigmore" id="sigmore" aria-expanded="false" aria-controls="sigs" hidden></button>
+      <div class="small soft sigexp" id="sigexp" hidden style="margin-top:8px">Marked when your 5-min checklist first reaches 3 of 4. A setup ends when it drops to 1 of 4, price closes back across VWAP, or at 12:45. Solid markers fall inside your setup windows. These are possible setups, not orders.</div>
     </section>
   </div>
 </div>
@@ -388,12 +391,18 @@ function drawChart(c){
   svg.innerHTML=h;
 }
 const CKN=['EMA','RSI','MACD','VWAP'];
-function drawSigs(c){const ul=$('sigs');if(!c||!c.sigs.length){ul.innerHTML='<li><span class="tm">—</span><span class="soft">No possible setups on '+esc(SYM)+' yet today. The checklist hasn\'t reached 3 of 4.</span></li>';return}
+let SIGOPEN=false;
+function drawSigs(c){const ul=$('sigs'),mb=$('sigmore');if(!c||!c.sigs.length){mb.hidden=true;$('sigexp').hidden=true;ul.innerHTML='<li><span class="tm">—</span><span class="soft">No possible setups on '+esc(SYM)+' yet today. The checklist hasn\'t reached 3 of 4.</span></li>';return}
   const u=SYM==='SPX'?' pts':'';
-  ul.innerHTML=c.sigs.slice().reverse().slice(0,8).map(s=>{let t;
+  const all=c.sigs.slice().reverse(),extra=all.length-2;
+  mb.hidden=extra<=0;$('sigexp').hidden=!SIGOPEN;mb.setAttribute('aria-expanded',SIGOPEN);
+  mb.textContent=SIGOPEN?'Show less ▴':'Show '+extra+' more ▾';
+  ul.innerHTML=all.slice(0,SIGOPEN?12:2).map(s=>{let t;
     if(s.k==='e'){const live=(s.side==='c'?c.open.c:c.open.p)===s;t='<b>Possible '+(s.side==='c'?'CALL':'PUT')+' entry</b> at '+f2(s.px)+' · '+s.sc+' of 4 checks'+(s.win?' · inside your '+(s.m<500?'Setup 1':'Setup 2')+' window':' · outside your windows')+(s.brk?' · broke the '+(s.side==='c'?'resistance':'support')+' trendline':'')+(live?' · <b>still active</b> ('+sg((c.price-s.px)*(s.side==='c'?1:-1))+u+' so far)':'')}
     else{const g=(s.px-s.ref.px)*(s.side==='c'?1:-1);t=(s.side==='c'?'Call':'Put')+' setup from '+hm(s.ref.m)+' ended at '+f2(s.px)+' ('+sg(g)+u+'): '+esc(s.why)+'.'}
     return '<li class="'+(s.k==='e'?s.side:'')+'"><span class="tm">'+hm(s.m)+'</span><span>'+t+'</span></li>'}).join('')}
+
+$('sigmore').addEventListener('click',()=>{SIGOPEN=!SIGOPEN;drawSigs(C(SYM))});
 
 /* ---------- checklist + levels ---------- */
 function drawChecks(c){
