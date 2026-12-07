@@ -63,6 +63,9 @@ button:focus-visible,a.btn:focus-visible{outline:3px solid var(--sky);outline-of
 .read{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}
 .read li{padding-left:14px;border-left:4px solid var(--sun)}
 .read.wait{color:var(--soft)}
+.exhead{margin:10px 0 0;font:600 18px/1.3 var(--fd);padding:8px 12px;border-radius:12px;border:2px solid var(--ink)}
+.exhead.bull{background:#CFF1BE;color:#17310E}.exhead.bear{background:#FFD0CA;color:#5A1A12}.exhead.mixed{background:#FFE9A8;color:#3A2A00}
+#explain li{border-left-color:var(--sky)}
 /* row 3 */
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
 .lv{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
@@ -132,11 +135,15 @@ button:focus-visible,a.btn:focus-visible{outline:3px solid var(--sky);outline-of
 
 <div class="row3">
   <section class="tile" aria-labelledby="lvh"><div class="hd"><h2 id="lvh">Key levels</h2><span class="small soft" id="lvsym">QQQ</span></div><ul class="lv" id="levels"></ul></section>
+  <div class="side">
   <section class="tile" aria-labelledby="tdh"><div class="hd"><h2 id="tdh">Market tide</h2><span class="small soft" id="tdasof"></span></div>
     <div class="tidev"><div><span class="small soft">Net call premium</span><b id="t_c" class="num">—</b></div><div><span class="small soft">Net put premium</span><b id="t_p" class="num">—</b></div></div>
     <svg class="chart" id="tide" viewBox="0 0 360 140" role="img" aria-label="Net call and put premium through the day"></svg>
     <div class="legend"><span><i style="background:var(--lime)"></i>Net call premium</span><span><i style="background:var(--coral)"></i>Net put premium</span></div>
     <div class="small" id="tidesay" style="margin-top:6px;font-weight:700"></div></section>
+  <section class="tile" aria-labelledby="exh"><div class="hd"><h2 id="exh">What the chart is saying</h2><span class="small soft" id="exsym">QQQ</span></div>
+    <p class="exhead" id="exhead"></p><ul class="read" id="explain"></ul><div class="small soft" id="exasof" style="margin-top:8px"></div></section>
+  </div>
   <section class="tile" aria-labelledby="mvh"><div class="hd"><h2 id="mvh">Big tech today</h2><span class="small soft">vs prior close</span></div><ul class="mv" id="movers"></ul></section>
 </div>
 
@@ -276,6 +283,47 @@ function drawChecks(c){
   $('levels').innerHTML=L.map(x=>'<li'+(x[2]?' class="now"':'')+'><span>'+esc(x[0])+'</span><span class="num">'+f2(x[1])+'</span><span class="d">'+(x[2]?'':sg(x[1]-c.price))+'</span></li>').join('');
 }
 
+/* ---------- plain-English chart read ---------- */
+const dur=n=>{const m=n*5;return m<60?m+' min':Math.floor(m/60)+' hr'+(m%60?' '+(m%60)+' min':'')};
+function explain(c){
+  const ul=$('explain'),hd=$('exhead');$('exsym').textContent=SYM;
+  if(!c||!c.today.length){hd.textContent='No bars yet today.';hd.className='exhead mixed';ul.innerHTML='';return}
+  const lv=c.lv,P=c.price,bars=c.today,n=bars.length,out=[];const name=SYM;
+  const pc=lv.prevClose,chg=pc?P-pc:null,gap=pc?lv.open-pc:null,since=P-lv.open;
+  // 1. day so far
+  let s1=name+' is '+(chg==null?'at '+f2(P):(chg>=0?'up ':'down ')+f2(Math.abs(chg))+' ('+Math.abs(chg/pc*100).toFixed(2)+'%) from the last close')+'.';
+  if(gap!=null&&Math.abs(gap/pc)>.0015)s1+=' It opened '+(gap>0?'higher':'lower')+' by '+f2(Math.abs(gap))+(Math.abs(since)<Math.abs(gap)*.25?' and has mostly held there since.':since*gap>0?' and kept going the same way.':' and has been '+(since>0?'climbing back':'giving it back')+' since ('+sg(since)+' from the open).');
+  else s1+=' It opened near the last close and is '+sg(since)+' since the open.';
+  out.push(s1);
+  // 2. range position
+  const rg=lv.dH-lv.dL||1,pos=(P-lv.dL)/rg;
+  out.push('It is trading in the '+(pos>=.67?'upper third':pos<=.33?'lower third':'middle')+' of today\'s range ('+f2(lv.dL)+' to '+f2(lv.dH)+'), '+(pos>=.5?f2(lv.dH-P)+' below the high':f2(P-lv.dL)+' above the low')+'.');
+  // 3. VWAP, with how long
+  const vw=c.vwap,above=P>lv.vwap;let k=0;for(let i=n-1;i>=0&&(bars[i].c>vw[i])===above;i--)k++;
+  out.push('Price is '+(above?'above':'below')+' VWAP ('+f2(lv.vwap)+')'+(k>=2?' and has been for '+dur(k):k===0?', having just crossed it':'')+'. '+(above?'Most of today\'s buyers are in profit, which usually means buyers are in control.':'Most of today\'s buyers are underwater, which usually means sellers are in control.'));
+  // 4. EMA trend + recent cross
+  const e9=c.e9.slice(c.i0),e21=c.e21.slice(c.i0),up=e9[n-1]>e21[n-1];let x=-1;for(let i=n-1;i>0;i--){if((e9[i]>e21[i])!==(e9[i-1]>e21[i-1])){x=n-1-i;break}}
+  out.push('The fast average (EMA 9) is '+(up?'above':'below')+' the slow one (EMA 21), so the short-term trend points '+(up?'up':'down')+(x>=0&&x<=6?'. They crossed only '+(x?dur(x)+' ago':'on the last bar')+', so this turn is fresh.':'.'));
+  // 5. last 30 min structure
+  const w=bars.slice(-6);if(w.length>=4){const d=w[w.length-1].c-w[0].o;let lh=0,hl=0,hh=0,ll=0;for(let i=1;i<w.length;i++){w[i].h<w[i-1].h?lh++:hh++;w[i].l>w[i-1].l?hl++:ll++}
+    const shape=lh>=hh+2&&ll>=hl?'lower highs and lower lows, a step-down pattern':hh>=lh+2&&hl>=ll?'higher highs and higher lows, a step-up pattern':'no clear direction, mostly chop';
+    out.push('In the last '+dur(w.length)+' it moved '+sg(d)+', with '+shape+'.')}
+  // 6. opening range
+  if(lv.orH!=null&&n>3){let brk=null;for(let i=3;i<n;i++){if(bars[i].c>lv.orH){brk=['above',i];}else if(bars[i].c<lv.orL){brk=['below',i]}}
+    out.push(P>lv.orH?'It is above the opening range (first 15 minutes, top '+f2(lv.orH)+'), which favors the upside.':P<lv.orL?'It is below the opening range (first 15 minutes, bottom '+f2(lv.orL)+'), which favors the downside.':(brk?'It is back inside the opening range ('+f2(lv.orL)+' to '+f2(lv.orH)+') after closing '+brk[0]+' it earlier, so that breakout did not hold.':'It is still inside the opening range ('+f2(lv.orL)+' to '+f2(lv.orH)+'), so neither side has broken out of the first 15 minutes yet.'))}
+  // 7. momentum + volume
+  const r=c.rsi;if(r!=null)out.push('Momentum is '+(r>=60?'strong':r>=55?'leaning up':r<=40?'weak':r<=45?'leaning down':'neutral')+' (RSI '+r.toFixed(0)+') and '+(c.hUp?'improving':'fading')+' on the latest bar'+(c.vr!=null?', on '+(c.vr>=1.3?'heavier':c.vr<=.7?'lighter':'about normal')+' volume than recent bars ('+c.vr.toFixed(1)+'×)':'')+'.');
+  // 8. tide agreement
+  if(TIDE.length&&SYM!=='IWM'){const t=TIDE[TIDE.length-1],tb=TIDE[Math.max(0,TIDE.length-7)],net=t.c-t.p,d30=(t.c-tb.c)-(t.p-tb.p),tideBull=net>=0;
+    out.push('Options tide '+(tideBull===above?'agrees with':'disagrees with')+' the chart: traders lean '+(tideBull?'bullish':'bearish')+' overall'+(Math.abs(d30)>=2e6?' and have turned more '+(d30>0?'bullish':'bearish')+' in the last 30 minutes':'')+'.')}
+  // headline
+  const votes=[above,up,since>0,pos>=.5].filter(Boolean).length;
+  const [txt,cls]=votes>=4?['Buyers in control: above VWAP, trend up, near the top of the range.','bull']:votes>=3?['Leaning up, but not all signs agree.','bull']:votes<=0?['Sellers in control: below VWAP, trend down, near the bottom of the range.','bear']:votes<=1?['Leaning down, but not all signs agree.','bear']:['Mixed: no side has clear control.','mixed'];
+  hd.textContent=txt;hd.className='exhead '+cls;
+  ul.replaceChildren(...out.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));
+  $('exasof').textContent=(c.isToday?'From the '+hm(c.lastBar.m)+' bar':'From the last session, '+dayName(c.day))+' · updates every 5-minute bar · switch charts above to read QQQ, SPY or SPX.';
+}
+
 /* ---------- tide ---------- */
 function drawTide(){
   const svg=$('tide');if(!TIDE.length){svg.innerHTML='';$('tidesay').textContent='';return}
@@ -318,7 +366,7 @@ function drawFlow(){
 
 /* ---------- render ---------- */
 let CUR=null;
-function render(){CUR=calc(SYM);drawChart(CUR);drawChecks(CUR);drawMovers()}
+function render(){CUR=calc(SYM);drawChart(CUR);drawChecks(CUR);drawMovers();explain(CUR)}
 document.querySelectorAll('[data-sym]').forEach(b=>b.addEventListener('click',()=>{SYM=b.dataset.sym;document.querySelectorAll('[data-sym]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
 document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{FF=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawFlow()}));
 
@@ -369,7 +417,7 @@ setTimeout(()=>{if(!LIVE)showErr()},8000);
   watch('Robinhood','get_equity_historicals',{symbols:['QQQ','SPY'],interval:'5minute',start_time:start},'bars',p=>{((p&&p.data&&p.data.results)||[]).forEach(r=>{const b=(r.bars||[]).filter(x=>!x.interpolated).map(x=>mkBar(new Date(x.begins_at),+x.open_price,+x.high_price,+x.low_price,+x.close_price,+x.volume||0));if(b.length)BARS[r.symbol]=b});joinVol();drawTape();render()},60000);
   const istart=new Date(Date.now()-4*864e5).toISOString().slice(0,10)+'T13:00:00Z';
   watch('Robinhood','get_index_historicals',{instrument_ids:[SPXID],interval:'5minute',start_time:istart},'spx',p=>{((p&&p.data&&p.data.results)||[]).forEach(r=>{const b=(r.bars||[]).filter(x=>!x.interpolated).map(x=>mkBar(new Date(x.begins_at),+x.open_value,+x.high_value,+x.low_value,+x.close_value,0)).filter(x=>x.m>=390&&x.m<780&&x.t.getUTCDay()%6);if(b.length)BARS.SPX=b});joinVol();drawTape();render()},60000);
-  watch('Unusual Whales','get_market_tide',{interval_5m:true},'tide',p=>{const d=(p&&p.data)||[];if(Array.isArray(d)&&d.length){TIDE=d.map(x=>({m:pt(new Date(x.timestamp)).min,c:+x.net_call_premium,p:+x.net_put_premium}));drawTide()}},60000);
+  watch('Unusual Whales','get_market_tide',{interval_5m:true},'tide',p=>{const d=(p&&p.data)||[];if(Array.isArray(d)&&d.length){TIDE=d.map(x=>({m:pt(new Date(x.timestamp)).min,c:+x.net_call_premium,p:+x.net_put_premium}));drawTide();explain(CUR)}},60000);
   watch('Unusual Whales','get_flow_alerts',{min_premium:'250000',newer_than:pt().ymd,limit:100},'flow',p=>{const d=(p&&(p.result||p.data))||[];FLOW=Array.isArray(d)?d:[];drawFlow()},60000);
 })();
 }
