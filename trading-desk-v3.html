@@ -191,6 +191,10 @@ body.focus [data-grp]:not(.on){display:none!important}
 .go.flash{animation:gopulse 1s ease-out 3}
 @media(prefers-reduced-motion:reduce){.go.flash{animation:none}}
 .guard select{min-width:max-content}
+.opsec{margin-top:12px;padding-top:8px;border-top:2px solid var(--line)}
+.opsec h3{margin:0 0 6px}
+.opdet summary{cursor:pointer;font:600 13.5px var(--fd);margin-top:8px;min-height:32px;display:flex;align-items:center}
+.opdet summary{list-style:none}.opdet summary::-webkit-details-marker{display:none}.opdet summary::before{content:'▸';margin-right:6px}.opdet[open] summary::before{content:'▾'}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -241,8 +245,7 @@ body.focus [data-grp]:not(.on){display:none!important}
       <div class="hd"><h2 id="oph">Contract check · <span id="opsym">QQQ</span></h2><span class="small soft" id="opasof"></span></div>
       <div class="optop"><div class="seg" role="group" aria-label="Calls or puts"><button type="button" id="op_c" aria-pressed="false">Calls</button><button type="button" id="op_p" aria-pressed="false">Puts</button></div><button type="button" id="opgo">Check contracts</button></div>
       <p class="small opplan" id="opplan"></p>
-      <div id="opbest"></div>
-      <div class="optwrap"><table class="optbl" id="optbl"></table></div>
+      <div id="opsecs"></div>
       <div class="small soft" style="margin-top:8px">Your gates: ask ≤ $2.50 · delta 0.30–0.50 · spread under $0.15 calls / $0.20 puts · reward:risk ≥ 2:1 from the stop (nearest level behind price) to the target (next level ahead). Analysis only: this board never places orders.</div>
     </section>
   </div>
@@ -680,7 +683,9 @@ async function quoteRows(insts){const ids=insts.map(i=>i.id);const p=PAY(await M
 /* ---------- contract checker (analysis only: never places orders) ---------- */
 const GATE={prem:2.5,dlo:.30,dhi:.50,spc:.15,spp:.20,rr:2};
 const OPT={sym:null,side:null,user:false,res:{},busy:false,chains:{},inst:{},tmr:0,qt:0};
-if(S.opt)OPT.res[S.opt.sym+':'+S.opt.side]={exp:S.opt.exp,asof:new Date(S.opt.asof),src:'snap',rows:S.opt.rows.map(r=>({k:r[0],bid:r[1],ask:r[2],mark:r[3],d:Math.abs(r[4]),g:r[5],vol:r[6],oi:r[7],exp:S.opt.exp}))};
+const OB=[{b:'0',name:'0 days',long:'expires today'},{b:'12',name:'1–2 days',long:'expires in 1–2 trading days'}];
+const okey=(sym,side,b)=>sym+':'+side+':'+b;
+if(S.opt)OPT.res[S.opt.sym+':'+S.opt.side+':12']={exp:S.opt.exp,asof:new Date(S.opt.asof),src:'snap',rows:S.opt.rows.map(r=>({k:r[0],bid:r[1],ask:r[2],mark:r[3],d:Math.abs(r[4]),g:r[5],vol:r[6],oi:r[7],exp:S.opt.exp}))};
 function autoSide(c){if(!c)return'c';if(c.open.c&&!c.open.p)return'c';if(c.open.p&&!c.open.c)return'p';if(c.ps>c.cs)return'p';if(c.cs>c.ps)return'c';return c.price>=c.lv.vwap?'c':'p'}
 function optPlan(c,side){
   const lv=c.lv,n=c.today.length,L=[];const add=(name,v)=>{if(v!=null&&isFinite(v))L.push({name,v})};
@@ -698,7 +703,10 @@ function grade(r,side,pl){const sp=r.ask-r.bid,up=r.d*pl.dT+.5*(r.g||0)*pl.dT*pl
   const g={prem:r.ask>0&&r.ask<=GATE.prem,delta:r.d>=GATE.dlo&&r.d<=GATE.dhi,spread:sp>=0&&sp<(side==='c'?GATE.spc:GATE.spp),rr:rr>=GATE.rr};
   return Object.assign({},r,{sp,rr,up:up*100,dn:dn*100,g,pass:Object.values(g).filter(Boolean).length})}
 function optBest(rows){const ok=rows.filter(r=>r.pass===4).sort((a,b)=>Math.abs(a.d-.4)-Math.abs(b.d-.4));if(ok.length)return{r:ok[0],all:true};const near=rows.slice().sort((a,b)=>b.pass-a.pass||Math.abs(a.d-.4)-Math.abs(b.d-.4));return near.length?{r:near[0],all:false}:null}
-function optGraded(sym,side){const c=C(sym),res=OPT.res[sym+':'+side];if(!c||!res||!res.rows)return null;const pl=optPlan(c,side);return{pl,res,rows:res.rows.map(r=>grade(r,side,pl))}}
+function optGraded(sym,side,b){const c=C(sym);if(!c)return null;const pl=optPlan(c,side);
+  if(b!=null){const res=OPT.res[okey(sym,side,b)];if(!res||!res.rows)return null;return{pl,res,b,rows:res.rows.map(r=>grade(r,side,pl))}}
+  const all=OB.map(o=>optGraded(sym,side,o.b)).filter(Boolean);if(!all.length)return null;
+  return all.find(x=>x.rows.some(r=>r.pass===4))||all[0]}
 const conName=(sym,side,r)=>sym+' '+mmdd(r.exp)+' '+(+r.k)+(side==='c'?'C':'P');
 const failTxt=(r,side)=>[!r.g.prem&&'ask $'+r.ask.toFixed(2)+' is over $2.50',!r.g.delta&&'delta '+r.d.toFixed(2)+' is outside 0.30–0.50',!r.g.spread&&'spread $'+r.sp.toFixed(2)+' is too wide',!r.g.rr&&'reward:risk '+r.rr.toFixed(1)+':1 is under 2:1'].filter(Boolean).join('; ');
 function optLine(sym,side){const x=optGraded(sym,side);if(!x)return'';const b=optBest(x.rows);if(!b)return'';return '<span class="oline '+(b.all?'ok':'no')+'">'+(b.all?'✓ '+esc(conName(sym,side,b.r))+' at $'+b.r.ask.toFixed(2)+' passes all 4 gates':'✕ No contract passes all 4 gates (closest: '+esc(conName(sym,side,b.r))+')')+'</span>'}
@@ -707,41 +715,50 @@ function drawOpt(){
   if(!OPT.user)OPT.side=autoSide(c);const side=OPT.side;
   $('op_c').setAttribute('aria-pressed',side==='c');$('op_p').setAttribute('aria-pressed',side==='p');
   $('opsym').textContent=sym;
-  if(!c){$('opplan').textContent='No chart data for '+sym+' yet.';$('opbest').innerHTML='';$('optbl').innerHTML='';return}
+  if(!c){$('opplan').textContent='No chart data for '+sym+' yet.';$('opsecs').innerHTML='';return}
   const pl=optPlan(c,side),u=sym==='SPX'?' pts':'';
   $('opplan').innerHTML='<b>'+(side==='c'?'Calls':'Puts')+'</b> '+(OPT.user?'(you picked)':'(picked from the checklist: calls '+c.cs+'/4, puts '+c.ps+'/4)')+'. Stop at '+f2(pl.stop.v)+' ('+esc(pl.stop.name)+', '+pl.dS.toFixed(2)+u+' away). Target '+f2(pl.t1.v)+' ('+esc(pl.t1.name)+', '+pl.dT.toFixed(2)+u+' away)'+(pl.t2?', then '+f2(pl.t2.v)+' ('+esc(pl.t2.name)+')':'')+'. Chart reward:risk <b>'+pl.rr.toFixed(1)+':1</b>.';
-  const res=OPT.res[sym+':'+side];
-  if(!res){$('optbl').innerHTML='';$('opasof').textContent='';$('opbest').innerHTML='<div class="empty">'+(LIVE?(OPT.busy?'Checking '+sym+' '+(side==='c'?'calls':'puts')+'…':'Press “Check contracts” to look up '+sym+' '+(side==='c'?'calls':'puts')+'.'):'Live contract quotes come from Robinhood. Open this board in Claude to check '+sym+' '+(side==='c'?'calls':'puts')+'. (The snapshot has a sample for QQQ puts.)')+'</div>';return}
-  if(res.err){$('optbl').innerHTML='';$('opasof').textContent='';$('opbest').innerHTML='<div class="empty">'+esc(res.err)+'</div>';return}
-  const rows=res.rows.map(r=>grade(r,side,pl)).sort((a,b)=>side==='c'?a.k-b.k:b.k-a.k),b=optBest(rows);
-  $('opasof').textContent=(res.src==='snap'?'sample · ':'')+'quotes '+tPT(res.asof)+(res.exp?' · exp '+dayName(res.exp)+(res.exp===pt().ymd?' (0DTE)':''):'');
-  $('opbest').innerHTML=b?'<div class="obest '+(b.all?'ok':'no')+'"><b>'+(b.all?'Best fit: ':'Closest: ')+esc(conName(sym,side,b.r))+'</b> · ask $'+b.r.ask.toFixed(2)+' · Δ '+b.r.d.toFixed(2)+' · spread $'+b.r.sp.toFixed(2)+' · R:R '+b.r.rr.toFixed(1)+':1<br><span class="small">'+(b.all?'Passes all 4 gates. Rough per contract: about +$'+Math.round(b.r.up)+' at the target, −$'+Math.round(b.r.dn)+' at the stop.':'Fails: '+esc(failTxt(b.r,side))+'.')+'</span></div>':'';
-  const cell=(ok,t)=>'<td class="num'+(ok?'':' bad')+'">'+t+'</td>';
-  $('optbl').innerHTML='<thead><tr><th>Contract</th><th>Ask</th><th>Δ</th><th>Spread</th><th>R:R</th><th>Gates</th></tr></thead><tbody>'+rows.map(r=>'<tr'+(b&&r===b.r?' class="best"':'')+'><td>'+(+r.k)+(side==='c'?'C':'P')+' <span class="soft">'+mmdd(r.exp)+'</span></td>'+cell(r.g.prem,'$'+r.ask.toFixed(2))+cell(r.g.delta,r.d.toFixed(2))+cell(r.g.spread,'$'+r.sp.toFixed(2))+cell(r.g.rr,r.rr.toFixed(1))+'<td><span class="gp g'+r.pass+'">'+r.pass+'/4</span></td></tr>').join('')+'</tbody>';
+  const asofs=OB.map(o=>OPT.res[okey(sym,side,o.b)]).filter(r=>r&&r.asof);
+  $('opasof').textContent=asofs.length?(asofs.some(r=>r.src==='snap')?'sample · ':'')+'quotes '+tPT(asofs[0].asof):'';
+  const cell=(ok,t)=>'<td class="num'+(ok?'':' bad')+'">'+t+'</td>',lbl=side==='c'?'calls':'puts';
+  $('opsecs').innerHTML=OB.map(o=>{const res=OPT.res[okey(sym,side,o.b)];let body;
+    if(!res)body='<div class="empty">'+(LIVE?(OPT.busy?'Checking '+sym+' '+lbl+'…':'Press “Check contracts” to look up '+sym+' '+lbl+'.'):'Open this board in Claude to check '+sym+' '+lbl+(o.b==='12'?' (the snapshot has a sample for QQQ puts).':'.'))+'</div>';
+    else if(res.none)body='<div class="empty">'+esc(res.none)+'</div>';
+    else if(res.err)body='<div class="empty">'+esc(res.err)+'</div>';
+    else{const rows=res.rows.map(r=>grade(r,side,pl)).sort((a,b)=>side==='c'?a.k-b.k:b.k-a.k),b=optBest(rows);
+      body=(b?'<div class="obest '+(b.all?'ok':'no')+'"><b>'+(b.all?'Best fit: ':'Closest: ')+esc(conName(sym,side,b.r))+'</b> · ask $'+b.r.ask.toFixed(2)+' · Δ '+b.r.d.toFixed(2)+' · spread $'+b.r.sp.toFixed(2)+' · R:R '+b.r.rr.toFixed(1)+':1<br><span class="small">'+(b.all?'Passes all 4 gates. Rough per contract: about +$'+Math.round(b.r.up)+' at the target, −$'+Math.round(b.r.dn)+' at the stop.':'Fails: '+esc(failTxt(b.r,side))+'.')+'</span></div>':'')+
+        '<details class="opdet"><summary>All '+rows.length+' strikes</summary><div class="optwrap"><table class="optbl"><thead><tr><th>Contract</th><th>Ask</th><th>Δ</th><th>Spread</th><th>R:R</th><th>Gates</th></tr></thead><tbody>'+rows.map(r=>'<tr'+(b&&r===b.r?' class="best"':'')+'><td>'+(+r.k)+(side==='c'?'C':'P')+' <span class="soft">'+mmdd(r.exp)+'</span></td>'+cell(r.g.prem,'$'+r.ask.toFixed(2))+cell(r.g.delta,r.d.toFixed(2))+cell(r.g.spread,'$'+r.sp.toFixed(2))+cell(r.g.rr,r.rr.toFixed(1))+'<td><span class="gp g'+r.pass+'">'+r.pass+'/4</span></td></tr>').join('')+'</tbody></table></div></details>'}
+    return '<div class="opsec"><h3>'+o.name+' <span class="small soft">'+(res&&res.exp?'exp '+esc(dayName(res.exp)):o.long)+'</span></h3>'+body+'</div>'}).join('');
 }
-function expsFor(sym,ch){const n=pt(),today=n.ymd;let e=ch.exps.filter(x=>x>=today).sort();if(CORE.includes(sym)){if(e[0]===today&&n.min>=765)e=e.slice(1)}else e=e.filter(x=>x>today);return e.slice(0,2)}
+function tdays(a,b){const d=new Date(a+'T12:00:00Z'),e=new Date(b+'T12:00:00Z');let n=0;while(d<e){d.setUTCDate(d.getUTCDate()+1);const w=d.getUTCDay();if(w&&w<6)n++}return n}
+function expsFor(sym,ch,b){const n=pt(),today=n.ymd,e=ch.exps.filter(x=>x>=today).sort();
+  if(b==='0')return e[0]===today&&n.min<765?[today]:[];
+  return e.filter(x=>x>today&&tdays(today,x)>=1&&tdays(today,x)<=2)}
 async function runOpt(){
-  if(!MCP||OPT.busy)return;const sym=SYM,side=OPT.side,c=C(sym);if(!c)return;const key=sym+':'+side;OPT.busy=true;$('opgo').disabled=true;drawOpt();
-  try{const ch=await chainFor(sym),exps=expsFor(sym,ch);if(!exps.length)throw new Error('no upcoming expirations');const st=stepFor(sym,c.price);
-    let got=null;
-    for(const exp of exps){const ik=key+':'+exp;let insts=OPT.inst[ik];
-      if(!insts){const base=side==='c'?Math.floor(c.price/st)*st:Math.ceil(c.price/st)*st,ks=[];for(let j=0;j<8;j++)ks.push(+(base+(side==='c'?1:-1)*j*st).toFixed(2));
-        const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:exp,type:side==='c'?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
-        insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(i=>i.state==='active'&&i.tradability==='tradable');OPT.inst[ik]=insts}
-      if(!insts.length)continue;const q=await quoteRows(insts);got={exp,rows:q.rows,asof:q.asof,src:'live',ids:insts};
-      const pl=optPlan(c,side);if(q.rows.map(r=>grade(r,side,pl)).some(r=>r.pass===4))break}
-    OPT.res[key]=got||{err:'Robinhood returned no contracts near '+f2(c.price)+' for '+sym+'.'}}
-  catch(e){OPT.res[key]={err:'Robinhood didn\'t answer the contract lookup ('+esc(e&&e.message||'error')+'). Try “Check contracts” again.'}}
+  if(!MCP||OPT.busy)return;const sym=SYM,side=OPT.side,c=C(sym);if(!c)return;OPT.busy=true;$('opgo').disabled=true;drawOpt();
+  let ch=null;try{ch=await chainFor(sym)}catch(e){OB.forEach(o=>OPT.res[okey(sym,side,o.b)]={err:'Robinhood didn\'t answer the contract lookup ('+(e&&e.message||'error')+'). Try “Check contracts” again.'})}
+  if(ch)for(const o of OB){const key=okey(sym,side,o.b);
+    try{const exps=expsFor(sym,ch,o.b);if(!exps.length){OPT.res[key]={none:o.b==='0'?(pt().min>=765&&ch.exps.includes(pt().ymd)?'Past 12:45: no new same-day trades.':'No '+sym+' contracts expire today.'):'No '+sym+' expiry 1–2 trading days out.'};continue}
+      const st=stepFor(sym,c.price);let got=null;
+      for(const exp of exps){const ik=key+':'+exp;let insts=OPT.inst[ik];
+        if(!insts){const base=side==='c'?Math.floor(c.price/st)*st:Math.ceil(c.price/st)*st,ks=[];for(let j=0;j<8;j++)ks.push(+(base+(side==='c'?1:-1)*j*st).toFixed(2));
+          const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:exp,type:side==='c'?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
+          insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(i=>i.state==='active'&&i.tradability==='tradable');OPT.inst[ik]=insts}
+        if(!insts.length)continue;const q=await quoteRows(insts),pl=optPlan(c,side),pass=q.rows.map(r=>grade(r,side,pl)).some(r=>r.pass===4);
+        if(!got||pass)got={exp,rows:q.rows,asof:q.asof,src:'live',ids:insts};if(pass)break}
+      OPT.res[key]=got||{err:'Robinhood returned no contracts near '+f2(c.price)+'.'}}
+    catch(e){OPT.res[key]={err:'Robinhood didn\'t answer ('+(e&&e.message||'error')+'). Try “Check contracts” again.'}}
+    drawOpt()}
   OPT.busy=false;$('opgo').disabled=false;drawOpt();drawSigs(C(SYM))}
-async function refreshOptQuotes(){const key=SYM+':'+OPT.side,res=OPT.res[key];if(!MCP||OPT.busy||!res||!res.ids||document.visibilityState!=='visible'||!mktOpen(pt()))return;try{const q=await quoteRows(res.ids);if(q.rows.length){res.rows=q.rows;res.asof=q.asof;drawOpt();drawSigs(C(SYM))}}catch(e){}}
-function optAuto(){clearTimeout(OPT.tmr);if(!MCP)return;const key=SYM+':'+OPT.side;if(OPT.res[key]&&OPT.res[key].src==='live')return;OPT.tmr=setTimeout(runOpt,900)}
+async function refreshOptQuotes(){if(!MCP||OPT.busy||document.visibilityState!=='visible'||!mktOpen(pt()))return;let ch=false;for(const o of OB){const res=OPT.res[okey(SYM,OPT.side,o.b)];if(!res||!res.ids)continue;try{const q=await quoteRows(res.ids);if(q.rows.length){res.rows=q.rows;res.asof=q.asof;ch=true}}catch(e){}}if(ch){drawOpt();drawSigs(C(SYM))}}
+function optAuto(){clearTimeout(OPT.tmr);if(!MCP)return;if(OB.every(o=>{const r=OPT.res[okey(SYM,OPT.side,o.b)];return r&&(r.src==='live'||r.none)}))return;OPT.tmr=setTimeout(runOpt,900)}
 $('op_c').addEventListener('click',()=>{OPT.side='c';OPT.user=true;drawOpt();optAuto()});
 $('op_p').addEventListener('click',()=>{OPT.side='p';OPT.user=true;drawOpt();optAuto()});
-$('opgo').addEventListener('click',()=>{const k=SYM+':'+OPT.side;Object.keys(OPT.inst).forEach(x=>{if(x.startsWith(k))delete OPT.inst[x]});delete OPT.res[k];runOpt()});
+$('opgo').addEventListener('click',()=>{const k=SYM+':'+OPT.side+':';Object.keys(OPT.inst).forEach(x=>{if(x.startsWith(k))delete OPT.inst[x]});OB.forEach(o=>delete OPT.res[okey(SYM,OPT.side,o.b)]);runOpt()});
 setInterval(refreshOptQuotes,30000);
 
 
-function optCtx(){const x=optGraded(SYM,OPT.side);if(!x)return null;const b=optBest(x.rows);return{sym:SYM,side:OPT.side==='c'?'calls':'puts',stop:+x.pl.stop.v.toFixed(2),stop_level:x.pl.stop.name,target:+x.pl.t1.v.toFixed(2),target_level:x.pl.t1.name,chart_rr:+x.pl.rr.toFixed(1),best:b&&{contract:conName(SYM,OPT.side,b.r),ask:b.r.ask,delta:+b.r.d.toFixed(2),spread:+b.r.sp.toFixed(2),rr:+b.r.rr.toFixed(1),passes_all_gates:b.all,fails:b.all?null:failTxt(b.r,OPT.side)}}}
+function optCtx(){const x=optGraded(SYM,OPT.side);if(!x)return null;const b=optBest(x.rows);return{sym:SYM,expiry_bucket:x.b==='0'?'0 days':'1-2 days',side:OPT.side==='c'?'calls':'puts',stop:+x.pl.stop.v.toFixed(2),stop_level:x.pl.stop.name,target:+x.pl.t1.v.toFixed(2),target_level:x.pl.t1.name,chart_rr:+x.pl.rr.toFixed(1),best:b&&{contract:conName(SYM,OPT.side,b.r),ask:b.r.ask,delta:+b.r.d.toFixed(2),spread:+b.r.sp.toFixed(2),rr:+b.r.rr.toFixed(1),passes_all_gates:b.all,fails:b.all?null:failTxt(b.r,OPT.side)}}}
 
 /* ---------- swing ideas: a 1–2 week contract with take-profit and stop (analysis only: never places orders) ---------- */
 const SWO={res:{},busy:false,tmr:0};
@@ -824,6 +841,7 @@ function goState(sym){
     else if(sym!==SYM)conTxt='Open '+sym+' to check contracts';
     else if(OPT.side!==side)conTxt='Contract check is set to '+(OPT.side==='c'?'calls':'puts');
     else if(x&&x.res&&x.res.err)conTxt='Contract lookup failed';
+    else if(typeof OB!=='undefined'&&OB.every(o=>(OPT.res[okey(sym,side,o.b)]||{}).none))conTxt='No '+sym+' expiry within 2 days';
     else conTxt=LIVE?(OPT.busy?'Checking contracts…':'Contract not checked yet'):'Contracts need the live board';
     out.chips.push({ok:!!con,t:conTxt})}
   /* verdict */
