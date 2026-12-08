@@ -286,7 +286,7 @@ joinVol();
 /* ---------- indicators ---------- */
 function ema(a,n){const k=2/(n+1),o=[];let e=a[0];a.forEach((v,i)=>{e=i?v*k+e*(1-k):v;o.push(e)});return o}
 function rsi(a,n=14){const o=new Array(a.length).fill(null);if(a.length<=n)return o;let g=0,l=0;for(let i=1;i<=n;i++){const d=a[i]-a[i-1];d>0?g+=d:l-=d}g/=n;l/=n;o[n]=l?100-100/(1+g/l):100;for(let i=n+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l?100-100/(1+g/l):100}return o}
-const inWin=m=>(m>=410&&m<450)||(m>=600&&m<645);
+const NOWIN=!!self.NOWIN,inWin=m=>NOWIN||(m>=410&&m<450)||(m>=600&&m<645);
 function pivots(b,key,isHigh){const o=[];for(let j=2;j<b.length-2;j++){const v=b[j][key];let ok=true;for(let k=j-2;k<=j+2;k++){if(k===j)continue;if(isHigh?b[k][key]>v:b[k][key]<v){ok=false;break}}if(ok&&(!o.length||j-o[o.length-1]>=2))o.push(j)}return o}
 function tline(b,isHigh){const key=isHigh?'h':'l',p=pivots(b,key,isHigh);if(p.length<2)return null;
   for(let a=p.length-2;a>=0;a--){const j1=p[a],j2=p[p.length-1];if(j2-j1<3)continue;const s=(b[j2][key]-b[j1][key])/(j2-j1);if(isHigh?s>0:s<0)continue;/* resistance falls or flat, support rises or flat */
@@ -369,7 +369,7 @@ function squeezes(){const out=[];['QQQ','SPY'].concat(WL.syms).forEach(s=>{const
 /* ---------- clock / phase ---------- */
 const EVENTS=[{m:375,w:'Pre-market brief'},{m:390,w:'Market open'},{m:410,w:'Setup 1 opens'},{m:450,w:'Setup 1 closes'},{m:581,w:'Midday report',id:'mid'},{m:600,w:'Setup 2 opens'},{m:645,w:'Setup 2 closes'},{m:720,w:'Before-close report'},{m:765,w:'12:45 exit'},{m:780,w:'Market close'}];
 const SKIP={'2026-12-07':['mid']};
-function phase(n){const wk=n.wd!=='Sat'&&n.wd!=='Sun',m=n.min+n.sec/60;if(!wk)return['Weekend','shut'];if(m<390)return['Pre-market','shut'];if(m<410)return['Open · before Setup 1','open'];if(m<450)return['Setup 1 window','win'];if(m<600)return['Between windows','open'];if(m<645)return['Setup 2 window','win'];if(m<765)return['Manage trades','open'];if(m<780)return['Past 12:45 exit','open'];return['Market closed','shut']}
+function phase(n){const wk=n.wd!=='Sat'&&n.wd!=='Sun',m=n.min+n.sec/60;if(!wk)return['Weekend','shut'];if(m<390)return['Pre-market','shut'];if(NOWIN){if(m<765)return['Ready to trade','win'];if(m<780)return['Past 12:45 exit','open'];return['Market closed','shut']}if(m<410)return['Open · before Setup 1','open'];if(m<450)return['Setup 1 window','win'];if(m<600)return['Between windows','open'];if(m<645)return['Setup 2 window','win'];if(m<765)return['Manage trades','open'];if(m<780)return['Past 12:45 exit','open'];return['Market closed','shut']}
 const mktOpen=n=>n.wd!=='Sat'&&n.wd!=='Sun'&&n.min>=390&&n.min<780;
 const DAY0=pt().ymd;
 function tick(){
@@ -378,7 +378,7 @@ function tick(){
   $('clock').textContent=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(now)+' PT';
   const [ph,cls]=phase(n);$('phase').textContent=ph;$('phase').className='chip '+cls;
   const wk=n.wd!=='Sat'&&n.wd!=='Sun',m=n.min+n.sec/60;
-  const nx=wk?EVENTS.find(e=>e.m>m&&!(SKIP[n.ymd]||[]).includes(e.id)):null;
+  const nx=wk?EVENTS.find(e=>e.m>m&&!(NOWIN&&/^Setup/.test(e.w))&&!(SKIP[n.ymd]||[]).includes(e.id)):null;
   if(nx){const s=Math.round((nx.m-m)*60),hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;$('nextwhat').textContent=nx.w+' ('+hm(nx.m)+')';$('cd').textContent='in '+(hh?hh+':'+String(mm).padStart(2,'0'):mm)+':'+String(ss).padStart(2,'0')}
   else{$('nextwhat').textContent=wk&&n.wd!=='Fri'?'Pre-market brief, 6:15 AM tomorrow':'Weekend prep, Sun 7:00 PM';$('cd').textContent=''}
   const fresh=Object.values(ST).some(t=>Date.now()-t<150000);
@@ -414,7 +414,7 @@ function drawChart(c){
   const rng=hi-lo||1;const pc=c.lv.prevClose;let pcIn=pc!=null&&pc>lo-rng*.6&&pc<hi+rng*.6;if(pcIn){lo=Math.min(lo,pc);hi=Math.max(hi,pc)}
   const pad=(hi-lo)*.09;lo-=pad;hi+=pad;const y=v=>T+(hi-v)/(hi-lo)*(B-T);
   let h='<defs><clipPath id="pc"><rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(B-T)+'"/></clipPath></defs>';
-  [[410,450,'S1'],[600,645,'S2']].forEach(w=>{h+='<rect x="'+xm(w[0])+'" y="'+T+'" width="'+(xm(w[1])-xm(w[0]))+'" height="'+(B-T)+'" fill="color-mix(in srgb,var(--sun) 22%,transparent)"/><text x="'+(xm(w[0])+4)+'" y="'+(B-5)+'">'+w[2]+'</text>'});
+  (NOWIN?[]:[[410,450,'S1'],[600,645,'S2']]).forEach(w=>{h+='<rect x="'+xm(w[0])+'" y="'+T+'" width="'+(xm(w[1])-xm(w[0]))+'" height="'+(B-T)+'" fill="color-mix(in srgb,var(--sun) 22%,transparent)"/><text x="'+(xm(w[0])+4)+'" y="'+(B-5)+'">'+w[2]+'</text>'});
   if(c.lv.orH!=null)h+='<rect x="'+L+'" y="'+y(c.lv.orH)+'" width="'+(R-L)+'" height="'+Math.max(1,y(c.lv.orL)-y(c.lv.orH))+'" fill="color-mix(in srgb,var(--sky) 14%,transparent)"/>';
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+='<line x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(R+6)+'" y="'+(y(v)+4)+'">'+f2(v)+'</text>'}
   (W<560?[390,540,690]:[390,480,570,660,750]).forEach(m=>{h+='<text x="'+xm(m)+'" y="'+(B+18)+'" text-anchor="'+(m===390?'start':'middle')+'">'+hm(m).replace(' AM','').replace(' PM','')+'</text>'});
@@ -443,7 +443,7 @@ function drawSigs(c){const ul=$('sigs'),mb=$('sigmore');if(!c||!c.sigs.length){m
   mb.hidden=extra<=0;$('sigexp').hidden=!SIGOPEN;mb.setAttribute('aria-expanded',SIGOPEN);
   mb.textContent=SIGOPEN?'Show less ▴':'Show '+extra+' more ▾';
   ul.innerHTML=all.slice(0,SIGOPEN?12:2).map(s=>{let t;
-    if(s.k==='e'){const live=(s.side==='c'?c.open.c:c.open.p)===s;t='<b>Possible '+(s.side==='c'?'CALL':'PUT')+' entry</b> at '+f2(s.px)+' · '+s.sc+' of 4 checks'+(s.win?' · inside your '+(s.m<500?'Setup 1':'Setup 2')+' window':' · outside your windows')+(s.brk?' · broke the '+(s.side==='c'?'resistance':'support')+' trendline':'')+(live?' · <b>still active</b> ('+sg((c.price-s.px)*(s.side==='c'?1:-1))+u+' so far)'+(typeof optLine==='function'?optLine(c.sym,s.side):''):'')}
+    if(s.k==='e'){const live=(s.side==='c'?c.open.c:c.open.p)===s;t='<b>Possible '+(s.side==='c'?'CALL':'PUT')+' entry</b> at '+f2(s.px)+' · '+s.sc+' of 4 checks'+(NOWIN?'':s.win?' · inside your '+(s.m<500?'Setup 1':'Setup 2')+' window':' · outside your windows')+(s.brk?' · broke the '+(s.side==='c'?'resistance':'support')+' trendline':'')+(live?' · <b>still active</b> ('+sg((c.price-s.px)*(s.side==='c'?1:-1))+u+' so far)'+(typeof optLine==='function'?optLine(c.sym,s.side):''):'')}
     else{const g=(s.px-s.ref.px)*(s.side==='c'?1:-1);t=(s.side==='c'?'Call':'Put')+' setup from '+hm(s.ref.m)+' ended at '+f2(s.px)+' ('+sg(g)+u+'): '+esc(s.why)+'.'}
     return '<li class="'+(s.k==='e'?s.side:'')+'"><span class="tm">'+hm(s.m)+'</span><span>'+t+'</span></li>'}).join('')}
 
@@ -627,6 +627,8 @@ async function quoteRows(insts){const ids=insts.map(i=>i.id);const p=PAY(await M
 /* ---------- swing ideas: a 1–2 week contract with take-profit and stop (analysis only: never places orders) ---------- */
 const SWO={res:{},busy:false,tmr:0};
 if(S.swopt)SWO.res[S.swopt.sym+':'+S.swopt.dir]={exp:S.swopt.exp,asof:new Date(S.swopt.asof),src:'snap',t:0,flow:null,rows:S.swopt.rows.map(r=>({k:r[0],bid:r[1],ask:r[2],mark:r[3],d:Math.abs(r[4]),g:r[5],th:r[6],exp:S.swopt.exp}))};
+const SWMAX=5.25;/* max ask for a swing contract; SPX has no cap */
+const swCap=sym=>sym==='SPX'?null:SWMAX;
 const dteOf=e=>(Date.parse(e+'T20:00:00Z')-Date.now())/864e5;
 function exitBy(exp){const d=new Date(exp+'T12:00:00Z');let n=0;while(n<2){d.setUTCDate(d.getUTCDate()-1);const w=d.getUTCDay();if(w&&w<6)n++}return d.toISOString().slice(0,10)}
 /* the expiry 1–2 weeks out, preferring the one where big flow in the idea's direction sits */
@@ -634,7 +636,7 @@ function swFlow(sym,dir,exps){let best=null;FLOW.forEach(a=>{if((a.ticker||'')!=
 function swExp(ch,sym,dir){const ok=ch.exps.filter(e=>{const d=dteOf(e);return d>=6&&d<=16}).sort();
   if(!ok.length){const later=ch.exps.filter(e=>dteOf(e)>=5).sort();return later.length?{exp:later[0],flow:null}:null}
   const f=swFlow(sym,dir,ok);return f?{exp:f.a.expiry,flow:f}:{exp:ok.find(e=>dteOf(e)>=8)||ok[0],flow:null}}
-function swPick(rows){const inR=rows.filter(r=>r.d>=.35&&r.d<=.60&&r.ask>0);return (inR.length?inR:rows.filter(r=>r.ask>0)).sort((a,b)=>Math.abs(a.d-.45)-Math.abs(b.d-.45))[0]||null}
+function swPick(rows,sym){const cap=swCap(sym);if(cap)rows=rows.filter(r=>r.ask>0&&r.ask<=cap&&r.d>=.15);const inR=rows.filter(r=>r.d>=.35&&r.d<=.60&&r.ask>0);return (inR.length?inR:rows.filter(r=>r.ask>0)).sort((a,b)=>Math.abs(a.d-.45)-Math.abs(b.d-.45))[0]||null}
 function swPlan(i,r){const P=i.price,d=dcalc(i.sym),A=d?d.atr:P*.02,bull=i.dir==='bull';
   const tgt=i.tgt!=null?i.tgt:(bull?P+2*A:P-2*A),stp=i.inv!=null?i.inv:(bull?P-1.5*A:P+1.5*A);
   const dT=Math.abs(tgt-P),dS=Math.abs(P-stp),ent=r.ask||r.mark,mid=r.mark||ent;
@@ -645,7 +647,7 @@ const pc0=v=>(v>=0?'+':'−')+Math.abs(Math.round(v*100))+'%';
 function swHtml(i){if(i.dir==='warn')return'';const res=SWO.res[i.sym+':'+i.dir];
   if(!res)return '<div class="swc wait small soft">'+(LIVE?(SWO.busy?'Finding a 1–2 week contract…':'A 1–2 week contract idea loads shortly.'):'Open this board in Claude for a live 1–2 week contract idea.')+'</div>';
   if(res.err)return '<div class="swc wait small soft">'+esc(res.err)+'</div>';
-  const r=swPick(res.rows);if(!r)return '<div class="swc wait small soft">No quotes came back for '+esc(i.sym)+' contracts 1–2 weeks out.</div>';
+  const r=swPick(res.rows,i.sym);if(!r)return '<div class="swc wait small soft">'+(swCap(i.sym)&&res.rows.some(x=>x.ask>0)?'No '+esc(i.sym)+' contract 1–2 weeks out is under $'+SWMAX.toFixed(2)+' with a usable delta, so no contract idea here.':'No quotes came back for '+esc(i.sym)+' contracts 1–2 weeks out.')+'</div>';
   const p=swPlan(i,r),side=i.dir==='bull'?'C':'P',u=i.sym==='SPX'?'':'',days=Math.max(0,Math.round(dteOf(r.exp))),fl=res.flow||swFlow(i.sym,i.dir,[r.exp]);
   const under=i.dir==='bull'?'below':'above';
   return '<div class="swc"><div class="swh"><b>Contract idea: '+esc(i.sym)+' '+mmdd(r.exp)+' '+(+r.k)+side+'</b><span class="small soft">'+days+' days · ask $'+r.ask.toFixed(2)+' · Δ '+r.d.toFixed(2)+(res.src==='snap'?' · sample':'')+'</span></div>'+
@@ -654,7 +656,7 @@ function swHtml(i){if(i.dir==='warn')return'';const res=SWO.res[i.sym+':'+i.dir]
     '<dt>Time stop</dt><dd>Out by '+esc(dayName(exitBy(r.exp)))+' if it hasn\'t worked'+(p.theta?' · time decay about $'+p.theta.toFixed(2)+' a day':'')+'</dd>'+
     '<dt>Flow</dt><dd>'+(fl?esc(mny(fl.tot))+' of '+(i.dir==='bull'?'call':'put')+' buying in '+esc(fl.con)+' agrees':'No big '+(i.dir==='bull'?'call':'put')+' buying in this expiry yet')+'</dd></dl>'+
     '<div class="small soft">'+(p.wide?'Spread $'+p.sp.toFixed(2)+' is wide: use a limit near the middle ($'+r.mark.toFixed(2)+'). ':'Spread $'+p.sp.toFixed(2)+'. ')+'Option prices at each level are rough, from delta and gamma, before time decay.</div></div>'}
-function swCtx(i){const res=SWO.res[i.sym+':'+i.dir];if(!res||!res.rows)return null;const r=swPick(res.rows);if(!r)return null;const p=swPlan(i,r);
+function swCtx(i){const res=SWO.res[i.sym+':'+i.dir];if(!res||!res.rows)return null;const r=swPick(res.rows,i.sym);if(!r)return null;const p=swPlan(i,r);
   return{contract:i.sym+' '+mmdd(r.exp)+' '+(+r.k)+(i.dir==='bull'?'C':'P'),ask:r.ask,delta:+r.d.toFixed(2),take_profit_half_at:+p.half.toFixed(2),take_profit_at:+p.tgt.toFixed(2),stop_close_beyond:+p.stp.toFixed(2),est_option_at_target:+p.t2.toFixed(2),est_option_at_stop:+p.sl.toFixed(2),exit_by:exitBy(r.exp)}}
 async function swRun(){if(!MCP||SWO.busy)return;const list=(SWG||[]).filter(i=>i.dir!=='warn').slice(0,4).filter(i=>{const x=SWO.res[i.sym+':'+i.dir];return !x||x.src==='snap'||Date.now()-x.t>20*60e3});if(!list.length)return;
   SWO.busy=true;drawSwing();
@@ -663,7 +665,12 @@ async function swRun(){if(!MCP||SWO.busy)return;const list=(SWG||[]).filter(i=>i
       const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:pick.exp,type:bull?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
       const insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(x=>x.state==='active'&&x.tradability==='tradable');
       if(!insts.length)throw new Error('no contracts found near '+f2(i.price));
-      const q=await quoteRows(insts);SWO.res[key]={exp:pick.exp,flow:pick.flow,rows:q.rows,asof:q.asof,src:'live',t:Date.now()}}
+      let q=await quoteRows(insts);
+      if(swCap(i.sym)&&!swPick(q.rows,i.sym)){const ks2=[];for(let j=6;j<14;j++)ks2.push(+(base+(bull?1:-1)*j*st).toFixed(2));
+        const rs2=await Promise.all(ks2.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:pick.exp,type:bull?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
+        const more=rs2.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(x=>x.state==='active'&&x.tradability==='tradable');
+        if(more.length){const q2=await quoteRows(more);q={rows:q.rows.concat(q2.rows),asof:q2.asof||q.asof}}}
+      SWO.res[key]={exp:pick.exp,flow:pick.flow,rows:q.rows,asof:q.asof,src:'live',t:Date.now()}}
     catch(e){SWO.res[key]={err:'Couldn\'t load a contract for '+i.sym+' ('+(e&&e.message||'Robinhood didn\'t answer')+').',t:Date.now()}}
     drawSwing();await new Promise(r=>setTimeout(r,500))}
   SWO.busy=false;drawSwing()}
@@ -679,7 +686,7 @@ function context(){const n=pt(),t=TIDE.length?TIDE[TIDE.length-1]:null,tb=TIDE.l
     swing_candidates:SWG.map(i=>({sym:i.sym,setup:i.name,dir:i.dir,price:+i.price.toFixed(2),watch:i.watch&&+i.watch.toFixed(2),fails:i.inv&&+i.inv.toFixed(2),room_to:i.tgt&&+i.tgt.toFixed(2),why:i.why,contract_idea:swCtx(i)})),
     squeeze_watch:SQZ.map(q=>({sym:q.sym,type:q.kind,dir:q.dir,level:q.level,signs:q.why,short_fuel:q.fuel?{level:q.fuel.level,points_of_6:q.fuel.pts,summary:fuelTxt(q.fuel),signs:q.fuel.why}:null})),
     crowded_shorts:WL.syms.map(fuel).filter(f=>f&&f.pts>=2).map(f=>({sym:f.sym,level:f.level,summary:fuelTxt(f)})),contract_check:typeof optCtx==='function'?optCtx():null,biggest_flow:fl,data:LIVE?'live':'snapshot from '+tPT(SNAPTIME)}}
-const RULESTXT='Trader rules (PT): Setup 1 window 6:50–7:30 half size; Setup 2 window 10:00–10:45 full size (half if counter-trend); entry needs 3 of 4 on the 5-min chart (EMA 9/21, RSI >55 calls / <45 puts, MACD histogram direction, VWAP + volume); default exit 12:45, backstop 1:15.';
+const RULESTXT=NOWIN?'Trader rules (PT): no setup windows, a trade can be taken any time the market is open before 12:45; full size, half if market tide is against the trade; entry needs 3 of 4 on the 5-min chart (EMA 9/21, RSI >55 calls / <45 puts, MACD histogram direction, VWAP + volume); default exit 12:45, backstop 1:15.':'Trader rules (PT): Setup 1 window 6:50–7:30 half size; Setup 2 window 10:00–10:45 full size (half if counter-trend); entry needs 3 of 4 on the 5-min chart (EMA 9/21, RSI >55 calls / <45 puts, MACD histogram direction, VWAP + volume); default exit 12:45, backstop 1:15.';
 function parseJSON(t){if(t&&typeof t==='object')return t;const m=String(t||'').match(/\{[\s\S]*\}/);try{return m?JSON.parse(m[0]):null}catch(e){return null}}
 async function runRead(){
   if(!SAMPLE||reading)return;reading=true;lastRead=Date.now();$('rdbtn').disabled=true;$('rdbtn').textContent='Reading…';
