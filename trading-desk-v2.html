@@ -520,7 +520,7 @@ function drawSwing(){
   const note=k=>CLN[k]?'<div class="cl">'+esc(CLN[k])+'</div>':'';
   $('swing').innerHTML=SWG.length?SWG.map(i=>'<div class="card '+i.dir+'"><div class="t"><b>'+esc(i.sym)+' · '+esc(i.name)+'</b><span class="num small">'+f2(i.price)+'</span></div><div class="small">'+esc(i.say)+'</div><div class="lv3">'+(i.watch!=null?'<span>watch '+f2(i.watch)+'</span>':'')+(i.inv!=null?'<span>idea fails below/above '+f2(i.inv)+'</span>':'')+(i.tgt!=null?'<span>room to '+f2(i.tgt)+'</span>':'')+'</div><ul>'+i.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>'+note('sw:'+i.sym)+'</div>').join(''):'<div class="empty">No clean swing setups on the daily charts right now.</div>';
   $('squeeze').innerHTML=SQZ.length?SQZ.map(q=>{const f=q.fuel;const fl=q.dir==='down'?'':q.kind==='Short squeeze'?'<div class="fuelln"><b>Short fuel: '+esc(f.level)+'</b> ('+f.pts+'/6) · '+esc(fuelTxt(f))+(f.why.length?'<br>'+esc(f.why.join(' · ')):'')+'</div>':'<div class="fuelln soft">Not a short squeeze: '+(f?'shorts aren\'t crowded ('+esc(fuelTxt(f))+')':'no short-interest data')+'. Flow and chart momentum only.</div>';
-    return '<div class="card '+(q.level==='Warning'?(q.dir==='up'?'bull':'bear'):'warn')+'"><div class="t"><b>'+esc(q.sym)+' · '+esc(q.kind)+' '+q.level.toLowerCase()+'</b><span class="num small">'+q.sc+'/8 signs</span></div>'+fl+'<ul>'+q.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>'+note('sq:'+q.sym)+'</div>'}).join(''):'<div class="empty">No squeeze warnings: flow and charts aren\'t lining up hard in one direction on your list right now.</div>';
+    return '<div class="card '+(q.level==='Warning'?(q.dir==='up'?'bull':'bear'):'warn')+'"><div class="t"><b>'+esc(q.sym)+' · '+esc(q.kind)+' '+q.level.toLowerCase()+'</b><span class="num small">'+q.sc+'/8 signs</span></div>'+fl+'<ul>'+q.why.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>'+note('sq:'+q.sym)+'</div>'}).join(''):'<div class="empty">'+(['QQQ','SPY'].concat(WL.syms).some(s=>{const c=C(s);return c&&c.isToday})?'No squeeze warnings: flow and charts aren\'t lining up hard in one direction on your list right now.':'Waiting for today\'s first 5-minute bars. Squeeze watch starts once the market opens at 6:30 AM PT.')+'</div>';
   drawShorts();
 }
 
@@ -564,6 +564,29 @@ function drawRead(){const r=READ||ruleRead();const put=(id,a)=>$(id).replaceChil
 /* ---------- render ---------- */
 let CUR=null;
 function render(){dropCache();CUR=C(SYM);drawChart(CUR);drawChecks(CUR);drawSigs(CUR);explain(CUR);drawSwing();drawWatch();drawRead();if(typeof drawOpt==='function'){drawOpt();optAuto()}}
+
+/* ---------- short interest (squeeze fuel) ---------- */
+const SHORT={},SVR={},BORROW={};
+for(const k in (S.short||{})){const r=S.short[k];SHORT[k]={si:r[0],dtc:r[1],fee:r[2],avail:r[3],date:r[4]}}
+for(const k in (S.svr||{}))SVR[k]=S.svr[k];
+function fuel(sym){const s=SHORT[sym];if(!s)return null;const b=BORROW[sym]||{},fee=b.fee!=null?b.fee:s.fee,avail=b.avail!=null?b.avail:s.avail;
+  const v=SVR[sym];let svLast=null,svAvg=null;if(v&&v.length>=6){svLast=v[0][1];const a=v.slice(1,21);svAvg=a.reduce((x,y)=>x+y[1],0)/a.length}
+  let pts=0;const why=[];
+  if(s.si>=.20){pts+=2;why.push((s.si*100).toFixed(1)+'% of shares sold short (very high)')}else if(s.si>=.10){pts+=1;why.push((s.si*100).toFixed(1)+'% of shares sold short (high)')}
+  if(s.dtc>=4){pts++;why.push(s.dtc.toFixed(1)+' days for shorts to cover')}
+  if(fee!=null&&fee>=2){pts++;why.push('borrow fee '+fee.toFixed(2)+'% (hard to borrow)')}
+  if(avail!=null&&avail<1e6){pts++;why.push('only '+(avail>=1e3?Math.round(avail/1e3)+'K':avail)+' shares left to borrow')}
+  if(svLast!=null&&svAvg&&svLast>=svAvg*1.15&&svLast>=.5){pts++;why.push('short volume '+Math.round(svLast*100)+'% last session vs '+Math.round(svAvg*100)+'% average (shorts pressing)')}
+  return{sym,si:s.si,dtc:s.dtc,fee,avail,date:s.date,svLast,svAvg,pts,why,level:pts>=3?'Crowded':pts>=2?'Building':'Light'}}
+const fuelTxt=f=>f?(f.si*100).toFixed(1)+'% of shares short · '+f.dtc.toFixed(1)+' days to cover · borrow fee '+(f.fee!=null?f.fee.toFixed(2)+'%':'—')+(f.avail!=null?' · '+(f.avail>=1e6?(f.avail/1e6).toFixed(1)+'M':Math.round(f.avail/1e3)+'K')+' left to borrow':''):'No short-interest data';
+function drawShorts(){
+  const syms=[...new Set(WL.syms)],F=syms.map(fuel).filter(Boolean);
+  if(!F.length){$('shorts').innerHTML='<div class="empty">'+(LIVE?'Loading short interest…':'No short-interest data in the snapshot.')+'</div>';return}
+  const sq=new Set((SQZ||[]).map(q=>q.sym));
+  const top=F.sort((a,b)=>b.pts-a.pts||b.si-a.si).slice(0,7);const dt=top[0].date;
+  $('shorts').innerHTML='<div class="hd2"><b>Most shorted on your list</b><span class="small soft">short interest reported '+esc(dayName(dt))+' (updates twice a month)</span></div><div class="optwrap"><table class="shtbl"><thead><tr><th>Stock</th><th>Short % of shares</th><th>Days to cover</th><th>Borrow fee</th><th>Short vol</th><th>Fuel</th></tr></thead><tbody>'+
+    top.map(f=>'<tr><td><b>'+esc(f.sym)+'</b>'+(sq.has(f.sym)?' <span class="mini w" title="On squeeze watch">!</span>':'')+'</td><td class="num'+(f.si>=.1?' hot':'')+'">'+(f.si*100).toFixed(1)+'%</td><td class="num'+(f.dtc>=4?' hot':'')+'">'+f.dtc.toFixed(1)+'</td><td class="num'+(f.fee>=2?' hot':'')+'">'+(f.fee!=null?f.fee.toFixed(2)+'%':'—')+'</td><td class="num">'+(f.svLast!=null?Math.round(f.svLast*100)+'% <span class="soft">('+Math.round(f.svAvg*100)+')</span>':'<span class="soft">—</span>')+'</td><td><span class="fuel f'+Math.min(f.pts,4)+'" title="'+f.pts+' of 6 fuel points">'+esc(f.level)+'</span></td></tr>').join('')+'</tbody></table></div><div class="small soft">Short % uses shares outstanding. Short vol = share of last session\'s volume that was short sales (20-day average in brackets). Fuel adds points for high short %, 4+ days to cover, a borrow fee of 2%+, under 1M shares left to borrow, and rising short volume.</div>'}
+
 
 /* ---------- contract checker (analysis only: never places orders) ---------- */
 let MCP=null,PAY=null;
@@ -636,27 +659,6 @@ $('op_p').addEventListener('click',()=>{OPT.side='p';OPT.user=true;drawOpt();opt
 $('opgo').addEventListener('click',()=>{const k=SYM+':'+OPT.side;Object.keys(OPT.inst).forEach(x=>{if(x.startsWith(k))delete OPT.inst[x]});delete OPT.res[k];runOpt()});
 setInterval(refreshOptQuotes,30000);
 
-/* ---------- short interest (squeeze fuel) ---------- */
-const SHORT={},SVR={},BORROW={};
-for(const k in (S.short||{})){const r=S.short[k];SHORT[k]={si:r[0],dtc:r[1],fee:r[2],avail:r[3],date:r[4]}}
-for(const k in (S.svr||{}))SVR[k]=S.svr[k];
-function fuel(sym){const s=SHORT[sym];if(!s)return null;const b=BORROW[sym]||{},fee=b.fee!=null?b.fee:s.fee,avail=b.avail!=null?b.avail:s.avail;
-  const v=SVR[sym];let svLast=null,svAvg=null;if(v&&v.length>=6){svLast=v[0][1];const a=v.slice(1,21);svAvg=a.reduce((x,y)=>x+y[1],0)/a.length}
-  let pts=0;const why=[];
-  if(s.si>=.20){pts+=2;why.push((s.si*100).toFixed(1)+'% of shares sold short (very high)')}else if(s.si>=.10){pts+=1;why.push((s.si*100).toFixed(1)+'% of shares sold short (high)')}
-  if(s.dtc>=4){pts++;why.push(s.dtc.toFixed(1)+' days for shorts to cover')}
-  if(fee!=null&&fee>=2){pts++;why.push('borrow fee '+fee.toFixed(2)+'% (hard to borrow)')}
-  if(avail!=null&&avail<1e6){pts++;why.push('only '+(avail>=1e3?Math.round(avail/1e3)+'K':avail)+' shares left to borrow')}
-  if(svLast!=null&&svAvg&&svLast>=svAvg*1.15&&svLast>=.5){pts++;why.push('short volume '+Math.round(svLast*100)+'% last session vs '+Math.round(svAvg*100)+'% average (shorts pressing)')}
-  return{sym,si:s.si,dtc:s.dtc,fee,avail,date:s.date,svLast,svAvg,pts,why,level:pts>=3?'Crowded':pts>=2?'Building':'Light'}}
-const fuelTxt=f=>f?(f.si*100).toFixed(1)+'% of shares short · '+f.dtc.toFixed(1)+' days to cover · borrow fee '+(f.fee!=null?f.fee.toFixed(2)+'%':'—')+(f.avail!=null?' · '+(f.avail>=1e6?(f.avail/1e6).toFixed(1)+'M':Math.round(f.avail/1e3)+'K')+' left to borrow':''):'No short-interest data';
-function drawShorts(){
-  const syms=[...new Set(WL.syms)],F=syms.map(fuel).filter(Boolean);
-  if(!F.length){$('shorts').innerHTML='<div class="empty">'+(LIVE?'Loading short interest…':'No short-interest data in the snapshot.')+'</div>';return}
-  const sq=new Set((SQZ||[]).map(q=>q.sym));
-  const top=F.sort((a,b)=>b.pts-a.pts||b.si-a.si).slice(0,7);const dt=top[0].date;
-  $('shorts').innerHTML='<div class="hd2"><b>Most shorted on your list</b><span class="small soft">short interest reported '+esc(dayName(dt))+' (updates twice a month)</span></div><div class="optwrap"><table class="shtbl"><thead><tr><th>Stock</th><th>Short % of shares</th><th>Days to cover</th><th>Borrow fee</th><th>Short vol</th><th>Fuel</th></tr></thead><tbody>'+
-    top.map(f=>'<tr><td><b>'+esc(f.sym)+'</b>'+(sq.has(f.sym)?' <span class="mini w" title="On squeeze watch">!</span>':'')+'</td><td class="num'+(f.si>=.1?' hot':'')+'">'+(f.si*100).toFixed(1)+'%</td><td class="num'+(f.dtc>=4?' hot':'')+'">'+f.dtc.toFixed(1)+'</td><td class="num'+(f.fee>=2?' hot':'')+'">'+(f.fee!=null?f.fee.toFixed(2)+'%':'—')+'</td><td class="num">'+(f.svLast!=null?Math.round(f.svLast*100)+'% <span class="soft">('+Math.round(f.svAvg*100)+')</span>':'<span class="soft">—</span>')+'</td><td><span class="fuel f'+Math.min(f.pts,4)+'" title="'+f.pts+' of 6 fuel points">'+esc(f.level)+'</span></td></tr>').join('')+'</tbody></table></div><div class="small soft">Short % uses shares outstanding. Short vol = share of last session\'s volume that was short sales (20-day average in brackets). Fuel adds points for high short %, 4+ days to cover, a borrow fee of 2%+, under 1M shares left to borrow, and rising short volume.</div>'}
 
 function optCtx(){const x=optGraded(SYM,OPT.side);if(!x)return null;const b=optBest(x.rows);return{sym:SYM,side:OPT.side==='c'?'calls':'puts',stop:+x.pl.stop.v.toFixed(2),stop_level:x.pl.stop.name,target:+x.pl.t1.v.toFixed(2),target_level:x.pl.t1.name,chart_rr:+x.pl.rr.toFixed(1),best:b&&{contract:conName(SYM,OPT.side,b.r),ask:b.r.ask,delta:+b.r.d.toFixed(2),spread:+b.r.sp.toFixed(2),rr:+b.r.rr.toFixed(1),passes_all_gates:b.all,fails:b.all?null:failTxt(b.r,OPT.side)}}}
 
@@ -669,7 +671,7 @@ function context(){const n=pt(),t=TIDE.length?TIDE[TIDE.length-1]:null,tb=TIDE.l
   return{time_pt:hm(n.min)+' '+n.wd,phase:phase(n)[0],QQQ:ctxSym('QQQ'),SPY:ctxSym('SPY'),SPX:ctxSym('SPX'),VIX:Q.VIX&&Q.VIX.last,tide:t&&{net:mny(t.c-t.p),change_30m:mny((t.c-tb.c)-(t.p-tb.p))},watchlist:wl,
     swing_candidates:SWG.map(i=>({sym:i.sym,setup:i.name,dir:i.dir,price:+i.price.toFixed(2),watch:i.watch&&+i.watch.toFixed(2),fails:i.inv&&+i.inv.toFixed(2),room_to:i.tgt&&+i.tgt.toFixed(2),why:i.why})),
     squeeze_watch:SQZ.map(q=>({sym:q.sym,type:q.kind,dir:q.dir,level:q.level,signs:q.why,short_fuel:q.fuel?{level:q.fuel.level,points_of_6:q.fuel.pts,summary:fuelTxt(q.fuel),signs:q.fuel.why}:null})),
-    crowded_shorts:WL.syms.map(fuel).filter(f=>f&&f.pts>=2).map(f=>({sym:f.sym,level:f.level,summary:fuelTxt(f)})),contract_check:optCtx(),biggest_flow:fl,data:LIVE?'live':'snapshot from '+tPT(SNAPTIME)}}
+    crowded_shorts:WL.syms.map(fuel).filter(f=>f&&f.pts>=2).map(f=>({sym:f.sym,level:f.level,summary:fuelTxt(f)})),contract_check:typeof optCtx==='function'?optCtx():null,biggest_flow:fl,data:LIVE?'live':'snapshot from '+tPT(SNAPTIME)}}
 const RULESTXT='Trader rules (PT): Setup 1 window 6:50–7:30 half size; Setup 2 window 10:00–10:45 full size (half if counter-trend); entry needs 3 of 4 on the 5-min chart (EMA 9/21, RSI >55 calls / <45 puts, MACD histogram direction, VWAP + volume); default exit 12:45, backstop 1:15.';
 function parseJSON(t){if(t&&typeof t==='object')return t;const m=String(t||'').match(/\{[\s\S]*\}/);try{return m?JSON.parse(m[0]):null}catch(e){return null}}
 async function runRead(){
@@ -709,7 +711,7 @@ $('wlsel').addEventListener('change',e=>{try{localStorage.setItem(LK,e.target.va
   if(!mcp){showErr();return}
   LIVE=true;
   const pay=r=>{let p=r&&r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p};
-  MCP=mcp;PAY=pay;drawOpt();optAuto();
+  if(typeof drawOpt==='function'){MCP=mcp;PAY=pay;drawOpt();optAuto()}
   const ok=(k,r)=>{ST[k]=r&&r.cache&&r.cache.storedAt?new Date(r.cache.storedAt).getTime():Date.now();if(!firstData)firstData=Date.now();ERR[k]=null;showErr()};
   const bad=(k,s,ev)=>{ERR[k]=why(ev.error,s);showErr()};
   let delay=0;const watch=(srv,tool,input,k,fn,ms)=>{setTimeout(()=>mcp.watchTool(srv,tool,input,ev=>{if(ev.type==='data'){try{fn(pay(ev.result));ok(k,ev.result)}catch(e){}}else if(ev.type==='error')bad(k,srv,ev)},{refetchInterval:ms}),delay);delay+=700};
