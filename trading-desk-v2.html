@@ -154,6 +154,8 @@ select{font:600 13px var(--fd);min-height:34px;padding:3px 8px;border:2px solid 
 .swh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;font-size:14px}
 .swg{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 10px;margin:6px 0;font-size:13px;line-height:1.4}.swg dt{font-weight:700;color:var(--soft)}.swg dd{margin:0}
 .swg dt.tp{color:var(--up)}.swg dt.sl{color:var(--down)}
+.seg button{white-space:nowrap}
+@media(max-width:700px){.hd .seg{flex-wrap:wrap;gap:6px;width:100%}.hd .seg button{border-radius:999px!important;margin-left:0!important;flex:none}}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -233,18 +235,18 @@ select{font:600 13px var(--fd);min-height:34px;padding:3px 8px;border:2px solid 
 </section>
 
 <section class="tile" aria-labelledby="flh2">
-  <div class="hd"><h2 id="flh2">Big money only · $550K+ · 0–3 weeks</h2>
-    <div class="seg" role="group" aria-label="Filter big-money flow"><button type="button" data-f2="all" aria-pressed="true">All</button><button type="button" data-f2="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f2="wl" aria-pressed="false">Watchlist</button><button type="button" data-f2="bull" aria-pressed="false">Bullish</button><button type="button" data-f2="bear" aria-pressed="false">Bearish</button></div></div>
-  <div class="small soft" style="margin-top:4px">The same flow, cut to trades of $550K or more to drop the noise. Same rules: buying or selling read from where it filled, contracts expiring within 3 weeks.</div>
+  <div class="hd"><h2 id="flh2">Big money only · $550K+ · 0–2 weeks</h2>
+    <div class="seg" role="group" aria-label="Filter big-money flow"><button type="button" data-f2="all" aria-pressed="true">All</button><button type="button" data-f2="d7" aria-pressed="false">0–7 days</button><button type="button" data-f2="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f2="wl" aria-pressed="false">Watchlist</button><button type="button" data-f2="bull" aria-pressed="false">Bullish</button><button type="button" data-f2="bear" aria-pressed="false">Bearish</button></div></div>
+  <div class="small soft" style="margin-top:4px">The same flow, cut to trades of $550K or more to drop the noise. Same rules: buying or selling read from where it filled, contracts expiring within 2 weeks. “0–7 days” shows only this week's expiries.</div>
   <div class="fsum" id="flowsum2"></div>
   <div class="scroll"><table class="flow stack"><thead><tr><th>Time</th><th>Contract</th><th class="r">Premium</th><th>Filled at</th><th>Why it flagged</th></tr></thead><tbody id="flow2"></tbody></table></div>
   <div class="empty" id="flowempty2" hidden></div>
 </section>
 
 <section class="tile" aria-labelledby="flh">
-  <div class="hd"><h2 id="flh">Big options flow today · 0–3 weeks</h2>
-    <div class="seg" role="group" aria-label="Filter flow"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f="wl" aria-pressed="false">Watchlist</button><button type="button" data-f="bull" aria-pressed="false">Bullish</button><button type="button" data-f="bear" aria-pressed="false">Bearish</button></div></div>
-  <div class="small soft" style="margin-top:4px">Unusual Whales alerts of $250K or more on contracts expiring within 3 weeks: the day's biggest plus the newest. Buying or selling is read from where it filled: mostly at the ask means buying, mostly at the bid means selling. Call buying and put selling lean bullish; put buying and call selling lean bearish.</div>
+  <div class="hd"><h2 id="flh">Big options flow today · 0–2 weeks</h2>
+    <div class="seg" role="group" aria-label="Filter flow"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="d7" aria-pressed="false">0–7 days</button><button type="button" data-f="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f="wl" aria-pressed="false">Watchlist</button><button type="button" data-f="bull" aria-pressed="false">Bullish</button><button type="button" data-f="bear" aria-pressed="false">Bearish</button></div></div>
+  <div class="small soft" style="margin-top:4px">Unusual Whales alerts of $250K or more on contracts expiring within 2 weeks (“0–7 days” narrows it to this week): the day's biggest plus the newest. Buying or selling is read from where it filled: mostly at the ask means buying, mostly at the bid means selling. Call buying and put selling lean bullish; put buying and call selling lean bearish.</div>
   <div class="scroll"><table class="flow stack"><thead><tr><th>Time</th><th>Contract</th><th class="r">Premium</th><th>Filled at</th><th>Why it flagged</th></tr></thead><tbody id="flow"></tbody></table></div>
   <div class="empty" id="flowempty" hidden></div>
 </section>
@@ -557,12 +559,12 @@ function flowRow(a){
 }
 function flowTable(tbId,emId,min,ff,sumId){
   const tb=$(tbId),em=$(emId);
-  const lim=new Date(Date.now()+22*864e5).toISOString().slice(0,10),wl=new Set(WL.syms);
+  const addD=n=>{const d=new Date(pt().ymd+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)},lim=addD(14),lim7=addD(7),wl=new Set(WL.syms);
   let rows=FLOW.filter(a=>(+a.total_premium||0)>=min&&(!a.expiry||a.expiry<=lim)).map(flowRow);
-  if(ff==='idx')rows=rows.filter(r=>IDXT.has(r.a.ticker));else if(ff==='wl')rows=rows.filter(r=>wl.has(r.a.ticker));else if(ff==='bull'||ff==='bear')rows=rows.filter(r=>r.dir===ff);
+  if(ff==='idx')rows=rows.filter(r=>IDXT.has(r.a.ticker));else if(ff==='wl')rows=rows.filter(r=>wl.has(r.a.ticker));else if(ff==='bull'||ff==='bear')rows=rows.filter(r=>r.dir===ff);else if(ff==='d7')rows=rows.filter(r=>!r.a.expiry||r.a.expiry<=lim7);
   if(sumId){const bu=rows.filter(r=>r.dir==='bull').reduce((x,r)=>x+r.tot,0),be=rows.filter(r=>r.dir==='bear').reduce((x,r)=>x+r.tot,0),tot=bu+be;$(sumId).innerHTML=rows.length?'<span class="bb"><b class="up">Bullish '+mny(bu)+'</b><span class="bar"><i style="width:'+(tot?Math.round(bu/tot*100):50)+'%"></i></span><b class="down">Bearish '+mny(be)+'</b></span><span class="small soft">'+rows.length+' trade'+(rows.length>1?'s':'')+(rows.length>=50?' (newest 50)':'')+'</span>':''}
   rows.sort((a,b)=>b.t-a.t);rows=rows.slice(0,50);
-  em.hidden=!!rows.length;em.textContent=FLOW.length?'Nothing matches this filter yet today.':'No alerts of '+mny(min)+'+ expiring within 3 weeks yet today.';
+  em.hidden=!!rows.length;em.textContent=FLOW.length?'Nothing matches this filter yet today.':'No alerts of '+mny(min)+'+ expiring within 2 weeks yet today.';
   tb.innerHTML=rows.map(r=>'<tr><td class="num">'+esc(tPT(r.t).replace(/:\d\d /,' '))+'</td><td class="w"><span class="act '+r.dir+'">'+esc(r.act)+' · '+(r.dir==='bull'?'bullish':r.dir==='bear'?'bearish':'neutral')+'</span><br><b>'+esc(r.con)+'</b>'+(r.zero?'<span class="tag">0DTE</span>':'')+(r.a.has_sweep?'<span class="tag">SWEEP</span>':'')+(r.a.has_floor?'<span class="tag">FLOOR</span>':'')+'<div class="small soft">stock '+esc(f2(r.a.underlying_price))+' · fill $'+esc(r.a.price)+'</div></td><td class="r num"><b>'+mny(r.tot)+'</b></td><td class="small">'+(r.sh>=.5?Math.round(r.sh*100)+'% at the ask':Math.round((1-r.sh)*100)+'% at the bid')+'</td><td class="small w">'+esc(RULES[r.a.alert_rule]||r.a.alert_rule||'')+'</td></tr>').join('');
 }
 let FF2='all';
@@ -827,10 +829,10 @@ $('wlsel').addEventListener('change',e=>{try{localStorage.setItem(LK,e.target.va
   watch('Unusual Whales','get_market_tide',{interval_5m:true},'tide',p=>{const d=(p&&p.data)||[];if(Array.isArray(d)&&d.length){TIDE=d.map(x=>({m:pt(new Date(x.timestamp)).min,c:+x.net_call_premium,p:+x.net_put_premium}));drawTide();later()}},60000);
   const today=pt().ymd,FL={recent:[],big:[],stk:[],big2:[],big2n:[]};const merge=()=>{const m=new Map();FL.big.concat(FL.stk,FL.big2,FL.big2n,FL.recent).forEach(a=>{if(a&&a.id)m.set(a.id,a)});FLOW=[...m.values()];drawFlow();later()};
   const fl=k=>p=>{const d=(p&&(p.result||p.data))||[];FL[k]=Array.isArray(d)?d:[];merge()};
-  watch('Unusual Whales','get_flow_alerts',{min_premium:'250000',max_dte:'21',newer_than:today,limit:50},'flow',fl('recent'),60000);
-  watch('Unusual Whales','get_flow_alerts',{min_premium:'250000',max_dte:'21',newer_than:today,limit:50,order:'premium'},'flowbig',fl('big'),180000);
-  watch('Unusual Whales','get_flow_alerts',{min_premium:'550000',max_dte:'21',newer_than:today,limit:50},'flowbig2n',fl('big2n'),60000);
-  watch('Unusual Whales','get_flow_alerts',{min_premium:'550000',max_dte:'21',newer_than:today,limit:50,order:'premium'},'flowbig2',fl('big2'),180000);
+  watch('Unusual Whales','get_flow_alerts',{min_premium:'250000',max_dte:'14',newer_than:today,limit:50},'flow',fl('recent'),60000);
+  watch('Unusual Whales','get_flow_alerts',{min_premium:'250000',max_dte:'14',newer_than:today,limit:50,order:'premium'},'flowbig',fl('big'),180000);
+  watch('Unusual Whales','get_flow_alerts',{min_premium:'550000',max_dte:'14',newer_than:today,limit:50},'flowbig2n',fl('big2n'),60000);
+  watch('Unusual Whales','get_flow_alerts',{min_premium:'550000',max_dte:'14',newer_than:today,limit:50,order:'premium'},'flowbig2',fl('big2'),180000);
   watch('Unusual Whales','get_flow_alerts',{min_premium:'100000',max_dte:'60',newer_than:today,limit:50,order:'premium',issue_types:['Common Stock']},'flowstk',fl('stk'),180000);
 })();
 }
