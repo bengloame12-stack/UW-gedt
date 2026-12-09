@@ -987,7 +987,8 @@ function dayFloor(){if(!LIVE||GUARD.day==null)return null;let s=LS.get(PKEY,{});
   if(f.hit)return{chip:{ok:false,t:'Day P&L '+usd0(GUARD.day)+' · profit stop '+usd0(f.floor)},why:'profit stop hit: you gave back $'+Math.round(f.peak-GUARD.day)+' from today\'s best ('+usd0(f.peak)+'). Keep the '+usd0(GUARD.day)+': no new trades today'};
   return{chip:{ok:true,t:'Day P&L '+usd0(GUARD.day)+' · stop at '+usd0(f.floor)}}}}
 function drawProt(){const el=$('protline');if(!el)return;const f=dayFloor();
-  if(!f){el.hidden=true;return}el.hidden=false;el.className='protline'+(f.hit?' hit':'');
+  el.hidden=false;el.className='protline'+(f&&f.hit?' hit':'');
+  if(!f){el.textContent=!LIVE?'🛡 Profit stop: once you are green today, give back max $'+PROT.give+' (not $'+GUARD.max+') · live in Claude':GUARD.day==null?'🛡 Profit stop: checking today\'s P&L…':'🛡 Profit stop: turns on once you are green today (now '+usd0(GUARD.day)+'). Then give back max $'+PROT.give+', not $'+GUARD.max+'.';return}
   el.textContent=f.hit?'🛡 Profit stop hit: today\'s best '+usd0(f.peak)+', now '+usd0(GUARD.day)+'. Done for today.':'🛡 Profit stop: best today '+usd0(f.peak)+' → stop trading at '+usd0(f.floor)+' (give back max $'+PROT.give+', not $'+GUARD.max+')'}
 {const _dG2=drawGo;drawGo=function(){_dG2();try{drawProt()}catch(e){}}}
 drawProt();
