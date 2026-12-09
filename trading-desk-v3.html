@@ -979,8 +979,8 @@ function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(
 drawBell();drawGuard();drawScore();drawGo();
 
 /* ---------- v3: profit stop: once the day is green, give back at most $150 of the day's best (reads only) ---------- */
-const PROT={give:150};const PKEY='tdesk.prot.v3';
-function dayFloor(){if(!LIVE||GUARD.day==null)return null;let s=LS.get(PKEY,{});if(s.d!==pt().ymd)s={d:pt().ymd,peak:0};
+const PROT={give:150};const PKEY='tdesk.pstop.v3';try{localStorage.removeItem('tdesk.prot.v3');localStorage.removeItem('tdesk.protacct.v3')}catch(e){}
+function dayFloor(){if(!LIVE||GUARD.day==null)return null;let s=LS.get(PKEY,{});if(!s||s.d!==pt().ymd||typeof s.peak!=='number'||!isFinite(s.peak))s={d:pt().ymd,peak:0};if(!isFinite(GUARD.day))return null;
   if(GUARD.day>s.peak){s.peak=GUARD.day;LS.set(PKEY,s)}
   if(s.peak<=0)return null;const floor=Math.max(-GUARD.max,s.peak-PROT.give);return{peak:s.peak,floor,hit:GUARD.day<=floor}}
 {const _gi=guardInfo;guardInfo=function(){const g=_gi();if(!g||!g.chip.ok)return g;const f=dayFloor();if(!f)return g;
