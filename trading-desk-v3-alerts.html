@@ -200,6 +200,12 @@ body.focus [data-grp]:not(.on){display:none!important}
 .econ .eic{font-size:22px;line-height:1}
 .gochips li.w{background:light-dark(#FFD9A8,#4A2E12);color:var(--ink)}
 .alink{min-height:36px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+
+/* focus: chart + flow, short contract check */
+body.focus .optile #opplan,body.focus .optile .opdet,body.focus .optile .opgates,body.focus .optile .obest .small{display:none}
+body.focus .optile .opsec h3{font-size:15px}
+body.focus .optile .obest{padding:6px 10px}
+.opshort{display:none}body.focus .opshort{display:block}
 .alstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
 .alstats div{border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--soft)}.alstats b{display:block;font:600 24px var(--fd);color:var(--ink)}
 .alday{margin:18px 0 8px;font:600 17px var(--fd)}

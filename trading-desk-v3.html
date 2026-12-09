@@ -200,6 +200,12 @@ body.focus [data-grp]:not(.on){display:none!important}
 .econ .eic{font-size:22px;line-height:1}
 .gochips li.w{background:light-dark(#FFD9A8,#4A2E12);color:var(--ink)}
 .alink{min-height:36px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+
+/* focus: chart + flow, short contract check */
+body.focus .optile #opplan,body.focus .optile .opdet,body.focus .optile .opgates,body.focus .optile .obest .small{display:none}
+body.focus .optile .opsec h3{font-size:15px}
+body.focus .optile .obest{padding:6px 10px}
+.opshort{display:none}body.focus .opshort{display:block}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -223,7 +229,7 @@ body.focus [data-grp]:not(.on){display:none!important}
   <div class="guard" id="guard"><span id="guardtxt">Daily max loss $275</span><label class="small" id="acctwrap" hidden><span class="soft">Account </span><select id="acct"></select></label></div>
   <div class="small soft" id="goasof"></div>
 </section>
-<nav class="ftabs" id="ftabs" aria-label="More panels" hidden><span class="small soft">More:</span><button type="button" data-tab="read" aria-pressed="false">Desk read</button><button type="button" data-tab="lvl" aria-pressed="false">Levels, tide &amp; watchlist</button><button type="button" data-tab="flow" aria-pressed="false">Flow</button><button type="button" data-tab="swing" aria-pressed="false">Swing &amp; squeeze</button></nav>
+<nav class="ftabs" id="ftabs" aria-label="More panels" hidden><span class="small soft">More:</span><button type="button" data-tab="read" aria-pressed="false">Desk read</button><button type="button" data-tab="lvl" aria-pressed="false">Levels, tide &amp; watchlist</button><button type="button" data-tab="chk" aria-pressed="false">Checklist &amp; setups</button><button type="button" data-tab="swing" aria-pressed="false">Swing &amp; squeeze</button></nav>
 
 
 <section aria-label="Live quotes"><div class="tape" id="tape"></div></section>
@@ -237,23 +243,24 @@ body.focus [data-grp]:not(.on){display:none!important}
     <div class="legend"><span><i style="background:var(--sky)"></i>VWAP</span><span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span><i style="background:repeating-linear-gradient(90deg,var(--sup) 0 5px,transparent 5px 8px)"></i>Support trendline</span><span><i style="background:repeating-linear-gradient(90deg,var(--res) 0 5px,transparent 5px 8px)"></i>Resistance trendline</span><span>▲ possible call entry</span><span>▼ possible put entry</span><span>✕ setup ended</span><span><i style="background:color-mix(in srgb,var(--sky) 30%,transparent);height:10px;vertical-align:-1px"></i>First 15 min</span></div>
   </section>
   <div class="side">
-    <section class="tile" aria-labelledby="ckh">
+    <section class="tile" aria-labelledby="ckh" data-grp="chk">
       <div class="hd"><h2 id="ckh">5-min checklist</h2><span class="small soft" id="ckasof"></span></div>
       <div class="score"><div class="sc c"><span class="small">Calls</span><br><b id="sc_c">–/4</b><span class="ok n" id="ok_c">–</span></div><div class="sc p"><span class="small">Puts</span><br><b id="sc_p">–/4</b><span class="ok n" id="ok_p">–</span></div></div>
       <ul class="ck" id="ck"></ul>
     </section>
-    <section class="tile" aria-labelledby="sgh">
+    <section class="tile" aria-labelledby="sgh" data-grp="chk">
       <div class="hd"><h2 id="sgh">Possible setups today</h2><span class="small soft" id="sgsym">QQQ</span></div>
       <ul class="sigs" id="sigs"></ul>
       <button type="button" class="sigmore" id="sigmore" aria-expanded="false" aria-controls="sigs" hidden></button>
       <div class="small soft sigexp" id="sigexp" hidden style="margin-top:8px">Marked when your 5-min checklist first reaches 3 of 4. A setup ends when it drops to 1 of 4, price closes back across VWAP, or at 12:45. These are possible setups, not orders.</div>
     </section>
-    <section class="tile" aria-labelledby="oph">
+    <section class="tile optile" aria-labelledby="oph">
       <div class="hd"><h2 id="oph">Contract check · <span id="opsym">QQQ</span></h2><span class="small soft" id="opasof"></span></div>
       <div class="optop"><div class="seg" role="group" aria-label="Calls or puts"><button type="button" id="op_c" aria-pressed="false">Calls</button><button type="button" id="op_p" aria-pressed="false">Puts</button></div><button type="button" id="opgo">Check contracts</button></div>
       <p class="small opplan" id="opplan"></p>
       <div id="opsecs"></div>
-      <div class="small soft" style="margin-top:8px">Your gates: ask ≤ $2.50 · delta 0.30–0.50 · spread under $0.15 calls / $0.20 puts · reward:risk ≥ 2:1 from the stop (nearest level behind price) to the target (next level ahead). Analysis only: this board never places orders.</div>
+      <div class="small soft opshort" style="margin-top:6px">Short view. Turn Focus off for the plan, the gates and every strike.</div>
+      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $2.50 · delta 0.30–0.50 · spread under $0.15 calls / $0.20 puts · reward:risk ≥ 2:1 from the stop (nearest level behind price) to the target (next level ahead). Analysis only: this board never places orders.</div>
     </section>
   </div>
 </div>
@@ -289,7 +296,7 @@ body.focus [data-grp]:not(.on){display:none!important}
   </div>
 </section>
 
-<section class="tile" aria-labelledby="flh2" data-grp="flow">
+<section class="tile" aria-labelledby="flh2">
   <div class="hd"><h2 id="flh2">Big money only · $550K+</h2>
     <div class="fbar"><div class="seg" role="group" aria-label="Expiry range"><button type="button" data-x2="w2" aria-pressed="true">0–2 weeks</button><button type="button" data-x2="d7" aria-pressed="false">0–7 days</button></div><div class="seg" role="group" aria-label="Filter big-money flow"><button type="button" data-f2="all" aria-pressed="true">All</button><button type="button" data-f2="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f2="wl" aria-pressed="false">Watchlist</button><button type="button" data-f2="bull" aria-pressed="false">Bullish</button><button type="button" data-f2="bear" aria-pressed="false">Bearish</button></div></div></div>
   <div class="small soft" style="margin-top:4px">The same flow, cut to trades of $550K or more to drop the noise. Same rules: buying or selling read from where it filled, out-of-the-money contracts expiring within 2 weeks (in-the-money trades are left out). Switch to “0–7 days” to see only this week's expiries with any filter.</div>
@@ -298,7 +305,7 @@ body.focus [data-grp]:not(.on){display:none!important}
   <div class="empty" id="flowempty2" hidden></div>
 </section>
 
-<section class="tile" aria-labelledby="flh" data-grp="flow">
+<section class="tile" aria-labelledby="flh">
   <div class="hd"><h2 id="flh">Big options flow today</h2>
     <div class="fbar"><div class="seg" role="group" aria-label="Expiry range"><button type="button" data-x="w2" aria-pressed="true">0–2 weeks</button><button type="button" data-x="d7" aria-pressed="false">0–7 days</button></div><div class="seg" role="group" aria-label="Filter flow"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="idx" aria-pressed="false">QQQ · SPY · SPX</button><button type="button" data-f="wl" aria-pressed="false">Watchlist</button><button type="button" data-f="bull" aria-pressed="false">Bullish</button><button type="button" data-f="bear" aria-pressed="false">Bearish</button></div></div></div>
   <div class="small soft" style="margin-top:4px">Unusual Whales alerts of $250K or more on out-of-the-money contracts expiring within 2 weeks (in-the-money trades are left out) (switch to “0–7 days” for this week only; it works with every filter): the day's biggest plus the newest. Buying or selling is read from where it filled: mostly at the ask means buying, mostly at the bid means selling. Call buying and put selling lean bullish; put buying and call selling lean bearish.</div>
