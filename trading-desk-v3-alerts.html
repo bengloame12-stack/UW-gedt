@@ -199,7 +199,7 @@ body.focus [data-grp]:not(.on){display:none!important}
 .econ.heavy{background:light-dark(#FFD9A8,#4A2E12)}.econ.caution{background:light-dark(#FFF0C2,#3E3618)}.econ.lite{border-style:dashed;border-color:var(--line);font-size:14px}
 .econ .eic{font-size:22px;line-height:1}
 .gochips li.w{background:light-dark(#FFD9A8,#4A2E12);color:var(--ink)}
-.alink{min-height:34px;padding:3px 12px;font-size:13px;box-shadow:0 2px 0 var(--ink);text-decoration:none;display:inline-flex;align-items:center;margin-left:8px;vertical-align:middle}
+.alink{min-height:36px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
 .alstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
 .alstats div{border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--soft)}.alstats b{display:block;font:600 24px var(--fd);color:var(--ink)}
 .alday{margin:18px 0 8px;font:600 17px var(--fd)}
@@ -237,10 +237,10 @@ const FMT=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'
 const today=()=>FMT.format(new Date());
 const dayLong=ymd=>new Date(ymd+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
 const weekStart=()=>{const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)};
-const RES={open:['Open','o'],target:['Target hit ✓','y'],stop:['Stopped ✕','n'],time:['12:45 exit','t'],untracked:['Board was closed','u']};
+const RES={open:['Open','o'],target:['Target hit ✓','y'],stop:['Stopped ✕','n'],time:['12:45 exit','t'],untracked:['Board was closed','u'],invalid:['Not valid','u']};
 let DB=null,ROWS=[],READY=false,ERR=null,R='week',SF='all';const SAVING=new Set(),SAVED={};
 function inRange(x){const t=today();return R==='all'||(R==='today'?x.d===t:R==='week'?x.d>=weekStart():x.d.slice(0,7)===t.slice(0,7))}
-function draw(){const rows=ROWS.filter(inRange),shown=rows.filter(x=>SF==='all'||x.status===SF);
+function draw(){const all=ROWS.filter(inRange),rows=all.filter(x=>x.status!=='invalid'),shown=all.filter(x=>SF==='all'?true:x.status===SF);
   const k=s=>rows.filter(x=>x.status===s).length,done=k('target')+k('stop')+k('time');
   $('alstats').innerHTML=rows.length?['<div><b>'+rows.length+'</b>alert'+(rows.length===1?'':'s')+'</div>','<div><b class="up">'+k('target')+'</b>hit target</div>','<div><b class="down">'+k('stop')+'</b>stopped</div>','<div><b>'+k('time')+'</b>12:45 exits</div>','<div><b>'+(done?Math.round(k('target')/done*100)+'%':'—')+'</b>target rate</div>'].join(''):'';
   $('alempty').hidden=!!shown.length;
@@ -251,7 +251,7 @@ function draw(){const rows=ROWS.filter(inRange),shown=rows.filter(x=>SF==='all'|
       '<dl class="alg"><dt>Entry</dt><dd>ask $'+f2(x.ask)+' · Δ '+esc(x.delta)+' · '+esc(x.size)+' size · '+esc(x.sym)+' at '+f2(x.px)+'</dd>'+
       '<dt>Stop / target</dt><dd>'+f2(x.stop)+' ('+esc(x.stopName)+') / '+f2(x.tgt)+' ('+esc(x.tgtName)+')</dd>'+
       (x.endM!=null&&x.status!=='untracked'?'<dt>Ended</dt><dd>'+esc(hm(x.endM))+(x.endPx!=null?' with '+esc(x.sym)+' at '+f2(x.endPx):'')+'</dd>':'')+
-      '<dt>Conditions</dt><dd class="small">'+esc(x.why)+'</dd></dl>'+
+      (x.invalidWhy?'<dt>Why not valid</dt><dd>'+esc(x.invalidWhy)+'</dd>':'')+'<dt>Conditions</dt><dd class="small">'+esc(x.why)+'</dd></dl>'+
       '<label class="alnote"><span class="small soft">Review note</span><textarea rows="2" data-id="'+esc(x.id)+'" placeholder="Did you take it? What happened? What would you do differently?">'+esc(x.note||'')+'</textarea></label><span class="small soft alsaved" data-for="'+esc(x.id)+'">'+esc(SAVED[x.id]||'')+'</span></article>'}).join('')).join('')}
 $('alist').addEventListener('focusout',e=>{const t=e.target;if(t.tagName!=='TEXTAREA'||!DB)return;const id=t.dataset.id,row=ROWS.find(x=>x.id===id);if(!row||(row.note||'')===t.value)return;
   const msg=document.querySelector('[data-for="'+CSS.escape(id)+'"]');if(SAVING.has(id))return;SAVING.add(id);row.note=t.value;SAVED[id]='Saving…';if(msg)msg.textContent='Saving…';
