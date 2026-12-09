@@ -195,6 +195,10 @@ body.focus [data-grp]:not(.on){display:none!important}
 .opsec h3{margin:0 0 6px}
 .opdet summary{cursor:pointer;font:600 13.5px var(--fd);margin-top:8px;min-height:32px;display:flex;align-items:center}
 .opdet summary{list-style:none}.opdet summary::-webkit-details-marker{display:none}.opdet summary::before{content:'▸';margin-right:6px}.opdet[open] summary::before{content:'▾'}
+.econ{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;padding:8px 12px;border:2.5px solid var(--ink);border-radius:12px;font-size:14.5px}
+.econ.heavy{background:light-dark(#FFD9A8,#4A2E12)}.econ.caution{background:light-dark(#FFF0C2,#3E3618)}.econ.lite{border-style:dashed;border-color:var(--line);font-size:14px}
+.econ .eic{font-size:22px;line-height:1}
+.gochips li.w{background:light-dark(#FFD9A8,#4A2E12);color:var(--ink)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -209,6 +213,7 @@ body.focus [data-grp]:not(.on){display:none!important}
 
 <div class="banner" id="banner" hidden></div>
 <section class="tile go gw" id="gobar" aria-labelledby="gohead" aria-live="polite">
+  <div class="econ" id="econ" hidden></div>
   <div class="gotop"><div><div class="small soft">Trade or wait · <b id="gosym">QQQ</b></div><h2 class="gohead" id="gohead">WAIT</h2></div><div class="gomini"><span id="gomini" class="gomini"></span><button type="button" id="bell" aria-pressed="true" title="Chime and flash the tab when the banner says trade">🔔 Alerts on</button></div></div>
   <p class="gosub" id="gosub"></p>
   <p class="gotrade" id="gotrade" hidden></p>
@@ -846,14 +851,15 @@ function goState(sym){
     out.chips.push({ok:!!con,t:conTxt})}
   /* verdict */
   if(sess)out.why.push(sess);
+  let ecoHeavy=false;if(typeof econInfo==='function'){const ei=econInfo();if(ei){out.chips.push(ei.chip);ecoHeavy=ei.heavy}}
   if(typeof guardInfo==='function'){const gi=guardInfo();if(gi){out.chips.unshift(gi.chip);if(gi.why)out.why.unshift(gi.why)}}
   if(!side)out.why.push('checklist is only '+best+'/4: wait for 3');
   if(side&&!con)out.why.push(conTxt.replace(/^No contract passes/,'no contract passes all 4 gates').replace(/^Contract/,'contract'));
   if(!out.why.length){
     out.verdict=side==='c'?'calls':'puts';out.con=con;
-    const half=tideOk===false,pl=con.pl,u=sym==='SPX'?' pts':'';
+    const half=tideOk===false||ecoHeavy,pl=con.pl,u=sym==='SPX'?' pts':'';
     out.head=(side==='c'?'CALLS':'PUTS')+': '+con.name;
-    out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+' · '+(half?'half size':'full size')+(half?' (tide is against you)':'')+' · stop if '+sym+' '+(side==='c'?'falls to ':'rises to ')+f2(pl.stop.v)+' ('+pl.stop.name+') · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
+    out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+' · '+(half?'half size':'full size')+(half?(ecoHeavy?' (heavy news day)':' (tide is against you)'):'')+' · stop if '+sym+' '+(side==='c'?'falls to ':'rises to ')+f2(pl.stop.v)+' ('+pl.stop.name+') · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
   }else{out.head='WAIT';out.sub=out.why[0].charAt(0).toUpperCase()+out.why[0].slice(1)+(out.why.length>1?' · also: '+out.why.slice(1).join(' · '):'')}
   return out}
 function drawGo(){const el=$('gobar');if(!el)return;let g;try{g=goState(SYM)}catch(e){return}
@@ -861,7 +867,7 @@ function drawGo(){const el=$('gobar');if(!el)return;let g;try{g=goState(SYM)}cat
   el.className=(el.classList.contains('flash')?'flash ':'')+'tile go '+(g.verdict==='calls'?'gc':g.verdict==='puts'?'gp':'gw');
   $('gohead').textContent=g.head;$('gosym').textContent=SYM;
   $('gosub').textContent=g.sub;
-  $('gochips').innerHTML=g.chips.map(k=>'<li class="'+(k.ok===true?'y':k.ok===false?(k.soft?'s':'n'):'u')+'">'+(k.ok===true?'✓ ':k.ok===false?'✕ ':'· ')+esc(k.t)+'</li>').join('');
+  $('gochips').innerHTML=g.chips.map(k=>'<li class="'+(k.warn?'w':k.ok===true?'y':k.ok===false?(k.soft?'s':'n'):'u')+'">'+(k.warn?'⚠ ':k.ok===true?'✓ ':k.ok===false?'✕ ':'· ')+esc(k.t)+'</li>').join('');
   $('goasof').textContent=LIVE?'Live · '+tPT(new Date()):'Snapshot from '+tPT(SNAPTIME)+': open in Claude for the live call';
   $('gomini').innerHTML=CORE.filter(s=>s!==SYM).map(s=>{let x;try{x=goState(s)}catch(e){return''}
     const st=x.side&&!x.why.filter(w=>!/contract|Open /.test(w)).length?'ready':'wait';
@@ -953,6 +959,47 @@ function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=L
 
 {const _dG=drawGo;drawGo=function(){_dG();try{trackTrade();drawTrade()}catch(e){}}}
 drawBell();drawGuard();drawScore();drawGo();
+
+/* ---------- v3: economic calendar warning (Unusual Whales market events; read only) ---------- */
+const ECON={ev:null,err:null,started:false};
+function econLabel(e){const t=e.event||'';
+  if(/minutes/i.test(t)&&/fomc|fed/i.test(t))return['FOMC minutes',2];
+  if(/interest rate decision|fomc|median fed funds/i.test(t))return['Fed rate decision (FOMC)',2];
+  if(/press conference|powell|fed chair/i.test(t))return['Fed Chair speaks',2];
+  if(/nowcast|cleveland/i.test(t))return null;
+  if(/\bCPI\b/i.test(t))return['CPI inflation',2];
+  if(/non-?farm|payrolls|employment situation/i.test(t))return['Jobs report',2];
+  if(/\bGDP\b/i.test(t))return['GDP',2];
+  if(/\bPCE\b/i.test(t))return['PCE inflation',2];
+  if(e.type==='fed-speaker'||/fed speech|federal reserve .*speaks|fed .*speaks/i.test(t))return['Fed speaker',1];
+  if(/\bPPI\b/i.test(t))return['PPI inflation',1];
+  if(/retail sales/i.test(t))return['Retail sales',1];
+  if(/\bISM\b|JOLTS/i.test(t))return[/JOLTS/i.test(t)?'JOLTS job openings':'ISM survey',1];
+  return null}
+function econDay(ymd){if(!ECON.ev)return[];const seen=new Set(),out=[];
+  ECON.ev.forEach(e=>{const L=econLabel(e);if(!L)return;const d=new Date(e.time),p=pt(d);if(p.ymd!==ymd)return;const k=L[0]+'|'+p.min;if(seen.has(k))return;seen.add(k);out.push({name:L[0],lvl:L[1],m:p.min,t:d,full:e.event})});
+  return out.sort((a,b)=>a.m-b.m)}
+function nextTradingDay(ymd){const d=new Date(ymd+'T12:00:00Z');do{d.setUTCDate(d.getUTCDate()+1)}while(!(d.getUTCDay()%6));return d.toISOString().slice(0,10)}
+function econInfo(){if(!LIVE||!ECON.ev)return null;const n=pt(),day=econDay(n.ymd),hi=day.filter(x=>x.lvl===2),md=day.filter(x=>x.lvl===1);
+  if(!hi.length&&!md.length)return null;const heavy=hi.length>0||md.length>=3,list=(hi.length?hi:md);
+  const near=day.find(x=>x.lvl===2&&n.min>=x.m-30&&n.min<=x.m+15);
+  const t=list.slice(0,2).map(x=>x.name+' '+hm(x.m)).join(' · ');
+  return{heavy,near,day,chip:{warn:true,t:(heavy?'Heavy news day: ':'News: ')+t}}}
+function drawEcon(){const el=$('econ');if(!el)return;if(!LIVE||!ECON.ev){el.hidden=true;return}
+  const n=pt(),day=econDay(n.ymd),hi=day.filter(x=>x.lvl===2),md=day.filter(x=>x.lvl===1),tm=econDay(nextTradingDay(n.ymd)).filter(x=>x.lvl===2);
+  const fmt=x=>'<b>'+esc(x.name)+'</b> '+hm(x.m)+(x.m<n.min-15?' <span class="soft">(done)</span>':'');
+  if(!hi.length&&!md.length){if(!tm.length){el.hidden=true;return}el.hidden=false;el.className='econ lite';el.innerHTML='Heads-up for next session: '+tm.map(x=>'<b>'+esc(x.name)+'</b> '+hm(x.m)).join(' · ')+' PT. A 1–2 day contract would hold through it.';return}
+  const heavy=hi.length>0||md.length>=3,near=day.find(x=>x.lvl===2&&n.min>=x.m-30&&n.min<=x.m+15);
+  el.hidden=false;el.className='econ '+(heavy?'heavy':'caution');
+  el.innerHTML='<span class="eic" aria-hidden="true">⚠</span><div><b>'+(heavy?'Heavy news day: trade with caution.':'Caution: market-moving news today.')+'</b> '+(hi.length?hi:md).concat(hi.length?md:[]).slice(0,4).map(fmt).join(' · ')+' PT.'+
+    (near?'<br><b>'+esc(near.name)+(n.min<near.m?' in '+(near.m-n.min)+' min':' just came out')+':</b> expect fast, two-way moves and wider spreads. Waiting 15 minutes after it is the safer play.':heavy?'<br>Half size today, expect bigger swings and wider spreads around the release.':'')+
+    (tm.length?'<br><span class="soft">Next session: '+tm.map(x=>esc(x.name)+' '+hm(x.m)).join(' · ')+' PT.</span>':'')+'</div>'}
+async function econLoad(){if(!MCP)return;try{const n=pt(),d=new Date(n.ymd+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+5);
+    const p=PAY(await MCP.callTool('Unusual Whales','get_market_events',{min_date:n.ymd,max_date:d.toISOString().slice(0,10)}));
+    ECON.ev=(p&&Array.isArray(p.data))?p.data:[];ECON.err=null}catch(e){ECON.err=e&&e.message||'error'}
+  drawEcon();drawGo()}
+setInterval(()=>{if(MCP&&!ECON.started){ECON.started=true;econLoad();setInterval(econLoad,30*60e3)}},2000);
+setInterval(drawEcon,60000);
 
 /* ---------- desk read (Claude) ---------- */
 let SAMPLE=null,lastRead=0,reading=false,ac=null,backoff=0;
