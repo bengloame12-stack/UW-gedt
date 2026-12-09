@@ -206,6 +206,14 @@ body.focus .optile #opplan,body.focus .optile .opdet,body.focus .optile .opgates
 body.focus .optile .opsec h3{font-size:15px}
 body.focus .optile .obest{padding:6px 10px}
 .opshort{display:none}body.focus .opshort{display:block}
+
+/* protect profit */
+.goprot{margin:0 0 10px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;background:light-dark(#FFE9B8,#4A3E1E);font-size:14.5px}
+.pcard{margin:8px 0;padding:8px 12px;border:2px solid var(--line);border-radius:12px;font-size:14.5px}
+.pcard.go{border-color:var(--ink);background:light-dark(#E4F8D8,#243A22)}.pcard.hot{border-color:var(--ink);background:light-dark(#FFE9B8,#4A3E1E)}
+.pline{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:4px}
+.linkbtn{all:unset;cursor:pointer;text-decoration:underline;font-weight:600}
+.linkbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -225,11 +233,12 @@ body.focus .optile .obest{padding:6px 10px}
   <div class="gotop"><div><div class="small soft">Trade or wait · <b id="gosym">QQQ</b></div><h2 class="gohead" id="gohead">WAIT</h2></div><div class="gomini"><span id="gomini" class="gomini"></span><button type="button" id="bell" aria-pressed="true" title="Chime and flash the tab when the banner says trade">🔔 Alerts on</button></div></div>
   <p class="gosub" id="gosub"></p>
   <p class="gotrade" id="gotrade" hidden></p>
+  <p class="goprot" id="goprot" hidden></p>
   <ul class="gochips" id="gochips"></ul>
   <div class="guard" id="guard"><span id="guardtxt">Daily max loss $275</span><label class="small" id="acctwrap" hidden><span class="soft">Account </span><select id="acct"></select></label></div>
   <div class="small soft" id="goasof"></div>
 </section>
-<nav class="ftabs" id="ftabs" aria-label="More panels" hidden><span class="small soft">More:</span><button type="button" data-tab="read" aria-pressed="false">Desk read</button><button type="button" data-tab="lvl" aria-pressed="false">Levels, tide &amp; watchlist</button><button type="button" data-tab="chk" aria-pressed="false">Checklist &amp; setups</button><button type="button" data-tab="swing" aria-pressed="false">Swing &amp; squeeze</button></nav>
+<nav class="ftabs" id="ftabs" aria-label="More panels" hidden><span class="small soft">More:</span><button type="button" data-tab="read" aria-pressed="false">Desk read</button><button type="button" data-tab="lvl" aria-pressed="false">Levels, tide &amp; watchlist</button><button type="button" data-tab="prot" aria-pressed="false">🛡 Protect profit</button><button type="button" data-tab="chk" aria-pressed="false">Checklist &amp; setups</button><button type="button" data-tab="swing" aria-pressed="false">Swing &amp; squeeze</button></nav>
 
 
 <section aria-label="Live quotes"><div class="tape" id="tape"></div></section>
@@ -294,6 +303,12 @@ body.focus .optile .obest{padding:6px 10px}
     <div><h3>Swing ideas</h3><div class="small soft">From the daily chart (20- and 50-day averages, daily RSI, 20-day high and low) plus options flow that expires a week or more out. Each idea gets a contract 1–2 weeks out (delta near 0.45, in the expiry where big flow agrees when there is one), with take-profit, stop-loss and time-stop levels.</div><div class="cards" id="swing"></div></div>
     <div><h3>Squeeze watch</h3><div class="small soft">Flow and chart lining up hard in one direction: heavy one-sided options buying, price pressing the day's high or low, strong momentum and busy volume. An upside move is only called a <b>short squeeze</b> when shorts are crowded (short interest, days to cover, borrow fee, shares left to borrow, short volume).</div><div class="cards" id="squeeze"></div><div class="shorts" id="shorts"></div></div>
   </div>
+</section>
+
+<section class="tile" aria-labelledby="proth" data-grp="prot">
+  <div class="hd"><h2 id="proth">🛡 Protect profit</h2><span class="small soft">Keep half of the best gain</span></div>
+  <div id="protbody"></div>
+  <div class="small soft" style="margin-top:8px">Rules: from +20% on a contract, move your stop so you keep half of its best gain (never below your entry). From +50%, sell half and keep that stop on the rest. Once you are up $150 realized for the day, the banner says WAIT if you fall back to half of the day's best. Analysis only: the board never sells or moves a stop for you.</div>
 </section>
 
 <section class="tile" aria-labelledby="flh2">
@@ -972,6 +987,74 @@ function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(
 
 {const _dG=drawGo;drawGo=function(){_dG();try{trackTrade();drawTrade()}catch(e){}}}
 drawBell();drawGuard();drawScore();drawGo();
+
+/* ---------- v3: protect profit (reads only; never places or changes orders) ---------- */
+const PROT={start:20,keep:50,scale:50,dayStart:150,dayKeep:50,acct:LS.get('tdesk.protacct.v3',null),pos:[],asof:null,err:null,busy:false,started:false};
+const PKEY='tdesk.prot.v3';
+function pState(){const s=LS.get(PKEY,{});if(s.d!==pt().ymd)return{d:pt().ymd,peak:{},dayPeak:null,rung:{}};return s}
+function pSave(s){LS.set(PKEY,s)}
+/* one contract's plan from entry E, mark M and the best mark seen today */
+function protPlan(E,M,peak){const g=(M-E)/E*100,pg=(peak-E)/E*100;
+  if(pg<PROT.start)return{g,stage:0,stop:null,say:g>=0?'Up '+Math.round(g)+'%: not enough to protect yet (starts at +'+PROT.start+'%). Keep your plan stop.':'Down '+Math.round(-g)+'%: nothing to protect. Keep your plan stop.'};
+  const stop=Math.max(E,E+(peak-E)*PROT.keep/100),lock=(stop-E)/E*100;
+  if(M<=stop)return{g,stage:3,stop,lock,say:'<b>Fell back to your protect stop ($'+stop.toFixed(2)+')</b>: sell what is left and keep the gain.'};
+  if(pg<PROT.scale)return{g,stage:1,stop,lock,say:'Move your stop up to <b>$'+stop.toFixed(2)+'</b> (locks '+(lock<1?'breakeven':'+'+Math.round(lock)+'%')+'). Take 1 contract off if you hold 2 or more.'};
+  return{g,stage:2,stop,lock,say:'Sell <b>half</b> now and keep a stop on the rest at <b>$'+stop.toFixed(2)+'</b> (locks +'+Math.round(lock)+'%, half of the best gain).'}}
+function dayLock(){if(!LIVE||GUARD.day==null)return null;const s=pState();
+  if(GUARD.day>(s.dayPeak||0)){s.dayPeak=GUARD.day;pSave(s)}
+  const pk=s.dayPeak||0;if(pk<PROT.dayStart)return null;
+  const floor=Math.round(pk*PROT.dayKeep/100);return{peak:pk,floor,hit:GUARD.day<=floor}}
+{const _gi=guardInfo;guardInfo=function(){const g=_gi();if(!g||!g.chip.ok)return g;const dl=dayLock();if(!dl)return g;
+  if(dl.hit)return{chip:{ok:false,t:'Day P&L '+usd0(GUARD.day)+' · under half of today\'s best '+usd0(dl.peak)},why:'you gave back half of today\'s best ('+usd0(dl.peak)+'): protect the rest. No new trades today'};
+  return{chip:{ok:true,t:'Day P&L '+usd0(GUARD.day)+' · keep at least '+usd0(dl.floor)}}}}
+async function protLoad(){if(!MCP||!PROT.acct||PROT.busy)return;PROT.busy=true;drawProt();
+  try{const p=await gCall('get_option_positions',{account_number:PROT.acct,nonzero:true}),d=p&&p.data;
+    const raw=((d&&(d.results||d.positions))||(Array.isArray(d)?d:[])).filter(x=>+x.quantity>0&&(x.type||'long')==='long');
+    const id=x=>x.option_id||((x.option||'').match(/([0-9a-f-]{36})/)||[])[1];
+    const ids=[...new Set(raw.map(id).filter(Boolean))];let qs={},ins={};
+    if(ids.length){const q=await gCall('get_option_quotes',{instrument_ids:ids}),qd=q&&q.data;((qd&&(qd.results||qd.quotes))||[]).forEach(x=>{const k=x.instrument_id||((x.instrument||'').match(/([0-9a-f-]{36})/)||[])[1];if(k)qs[k]=x});
+      const need=raw.filter(x=>!(x.strike_price&&x.expiration_date)).map(id);
+      if(need.length){const r=await gCall('get_option_instruments',{ids:need.join(',')}),rd=r&&r.data;((rd&&(rd.instruments||rd.results))||[]).forEach(x=>ins[x.id]=x)}}
+    const s=pState();
+    PROT.pos=raw.map(x=>{const k=id(x),q=qs[k]||{},i=ins[k]||{},M=+(q.mark_price||q.adjusted_mark_price||0),bid=+(q.bid_price||0);
+      let E=+(x.average_price||0);if(x.trade_value_multiplier||E>M*20)E=E/(+x.trade_value_multiplier||100);
+      const sym=x.chain_symbol||i.chain_symbol||'',k2=+(x.strike_price||i.strike_price||0),exp=x.expiration_date||i.expiration_date||'',typ=x.option_type||i.type||'';
+      const peak=Math.max(M,(s.peak[k]||0));if(M)s.peak[k]=peak;
+      return{id:k,sym,k:k2,exp,typ,qty:+x.quantity,E,M,bid,peak,plan:E&&M?protPlan(E,M,peak):null}});
+    PROT.pos.forEach(p=>{if(!p.plan)return;const was=s.rung[p.id]||0;if(p.plan.stage>was){s.rung[p.id]=p.plan.stage;if(BELL){chime();flashTitle('🛡 Protect '+p.sym)}}});
+    pSave(s);PROT.asof=new Date();PROT.err=null}
+  catch(e){PROT.err='Robinhood didn\'t return your positions ('+(e&&e.message||'error')+')'}
+  PROT.busy=false;drawProt();drawGo()}
+const pName=p=>p.sym+' '+(p.exp?mmdd(p.exp)+' ':'')+(+p.k)+(p.typ==='call'?'C':'P');
+function drawProt(){const el=$('protbody');if(!el)return;let h='';
+  /* board's called trade */
+  if(TRADE&&TRADE.status==='open'){const c=C(TRADE.sym);if(c){const bull=TRADE.side==='c',mv=(c.price-TRADE.p)*(bull?1:-1),need=Math.abs(TRADE.tgt-TRADE.p),half=need>0&&mv>=need/2;
+    h+='<div class="pcard '+(half?'go':'')+'"><b>Board call '+esc(TRADE.con)+'</b>: '+(half?'more than halfway to the target. Take half off and move the stop to your entry (breakeven).':'not halfway to the target yet ('+f2(TRADE.tgt)+'). Keep the plan stop at '+f2(TRADE.stop)+'.')+'</div>'}}
+  /* real positions */
+  if(!LIVE)h+='<p class="empty">Open this board in Claude to read your open options and get a protect plan for each.</p>';
+  else if(!PROT.acct){const opts=GUARD.accts.map(a=>'<option value="'+esc(a.account_number)+'"'+(a.account_number===GUARD.acct?' selected':'')+'>'+esc(a.nickname||a.brokerage_account_type||a.type)+' ••'+esc(a.account_number.slice(-4))+'</option>').join('');
+    h+=GUARD.accts.length?'<p>Pick the account that holds your trades. The board then reads your open options every 30 seconds. It only reads: it never sells or moves a stop for you.</p><p><select id="pacct">'+opts+'</select> <button type="button" id="pacctok">Use this account</button></p>':'<p class="empty">Loading your accounts…</p>'}
+  else{if(PROT.err)h+='<p class="empty">'+esc(PROT.err)+'</p>';
+    else if(!PROT.asof)h+='<p class="empty">Reading your open options…</p>';
+    else if(!PROT.pos.length)h+='<p class="empty">No open long options right now.</p>';
+    else h+=PROT.pos.map(p=>{const pl=p.plan,cls=!pl?'':pl.stage>=2?'hot':pl.stage===1?'go':'';
+      return'<div class="pcard '+cls+'"><div class="pline"><b>'+esc(pName(p))+'</b> × '+p.qty+'<span class="num">entry $'+p.E.toFixed(2)+' · now $'+p.M.toFixed(2)+(pl?' · <b class="'+(pl.g>=0?'up':'down')+'">'+sg(pl.g,0)+'%</b>':'')+' · best $'+p.peak.toFixed(2)+'</span></div>'+(pl?'<div>'+pl.say+'</div>':'<div class="soft">No quote yet.</div>')+'</div>'}).join('');
+    h+='<p class="small soft">Account ••'+esc(PROT.acct.slice(-4))+(PROT.asof?' · '+tPT(PROT.asof):'')+' · <button type="button" id="pacctch" class="linkbtn">change</button></p>'}
+  /* day lock */
+  const dl=dayLock();h+='<div class="pcard '+(dl&&dl.hit?'hot':'')+'"><b>Today\'s profit</b>: '+(!LIVE||GUARD.day==null?'needs the live board.':dl?(dl.hit?'you gave back half of today\'s best ('+usd0(dl.peak)+'). The banner says WAIT: keep the '+usd0(GUARD.day)+'.':'best today '+usd0(dl.peak)+'. If realized P&amp;L falls to <b>'+usd0(dl.floor)+'</b>, the banner says WAIT so you keep at least half.'):'the lock starts once you are up '+usd0(PROT.dayStart)+' realized (now '+usd0(GUARD.day)+').')+'</div>';
+  el.innerHTML=h;
+  const ok=$('pacctok');if(ok)ok.onclick=()=>{PROT.acct=$('pacct').value;LS.set('tdesk.protacct.v3',PROT.acct);protLoad()};
+  const ch=$('pacctch');if(ch)ch.onclick=()=>{PROT.acct=null;PROT.pos=[];PROT.asof=null;LS.set('tdesk.protacct.v3',null);drawProt();drawGo()};
+  drawProtLine()}
+/* one line in the banner when something needs protecting */
+function drawProtLine(){const el=$('goprot');if(!el)return;const hot=PROT.pos.filter(p=>p.plan&&p.plan.stage>0).sort((a,b)=>b.plan.stage-a.plan.stage);
+  if(!hot.length){el.hidden=true;return}el.hidden=false;const p=hot[0];
+  el.innerHTML='🛡 <b>Protect '+esc(pName(p))+'</b> ('+sg(p.plan.g,0)+'%): '+(p.plan.stage===3?'at the protect stop, sell the rest: $':p.plan.stage===2?'sell half, stop the rest at $':'stop to $')+p.plan.stop.toFixed(2)+(hot.length>1?' · +'+(hot.length-1)+' more':'')+' <button type="button" class="linkbtn" id="goprotgo">details</button>';
+  $('goprotgo').onclick=()=>{if(document.body.classList.contains('focus')&&FOPEN!=='prot')showGrp('prot');const s=$('proth');if(s)s.scrollIntoView({block:'nearest'})}}
+setInterval(()=>{if(MCP&&!PROT.started&&PROT.acct){PROT.started=true;protLoad()}},2000);
+setInterval(()=>{if(document.visibilityState==='visible'&&PROT.acct)protLoad()},30000);
+{const _dG2=drawGo;drawGo=function(){_dG2();try{if(PROT.acct||!$('pacct'))drawProt()}catch(e){}}}
+drawProt();
 
 /* ---------- v3: economic calendar warning (Unusual Whales market events; read only) ---------- */
 const ECON={ev:null,err:null,started:false};
