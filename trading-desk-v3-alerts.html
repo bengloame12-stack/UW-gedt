@@ -221,6 +221,9 @@ body.focus .optile .obest{padding:6px 10px}
 .alnote{display:grid;gap:3px}.alnote textarea{font:inherit;font-size:14px;border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg);color:var(--ink);resize:vertical;width:100%}
 .alnote textarea:focus{outline:2px solid var(--sky);border-color:var(--sky)}
 @media(max-width:600px){.alg{grid-template-columns:1fr}.alg dt{margin-top:4px}}
+
+.alpk{font:700 12.5px var(--fb);padding:2px 9px;border-radius:999px;border:2px solid var(--ink)}.alpk.y{background:#CFF1BE;color:#17310E}.alpk.n{background:#FFD0CA;color:#5A1A12}
+.alg dt.alpkt{color:var(--ink)}.alg dd.alpkd{background:light-dark(#FFF4D6,#3A3220);border-radius:8px;padding:2px 8px}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -257,12 +260,17 @@ function draw(){const all=ROWS.filter(inRange),rows=all.filter(x=>x.status!=='in
   $('alempty').textContent=ERR||(!READY?'Loading the alert log…':rows.length?'No alerts match this filter.':'No alerts in this range yet. They are saved here the moment the desk says CALLS or PUTS.');
   const days=[...new Set(shown.map(x=>x.d))];
   $('alist').innerHTML=days.map(d=>'<h3 class="alday">'+esc(dayLong(d))+'</h3>'+shown.filter(x=>x.d===d).map(x=>{const r=RES[x.status]||[x.status,'u'];
-    return '<article class="alc"><div class="alc1"><span class="num soft">'+esc(hm(x.m))+'</span><b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b><span class="alr '+r[1]+'">'+esc(r[0])+'</span></div>'+
+    return '<article class="alc"><div class="alc1"><span class="num soft">'+esc(hm(x.m))+'</span><b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b><span class="alr '+r[1]+'">'+esc(r[0])+'</span>'+pbadge(x)+'</div>'+
       '<dl class="alg"><dt>Entry</dt><dd>ask $'+f2(x.ask)+' · Δ '+esc(x.delta)+' · '+esc(x.size)+' size · '+esc(x.sym)+' at '+f2(x.px)+'</dd>'+
-      '<dt>Stop / target</dt><dd>'+f2(x.stop)+' ('+esc(x.stopName)+') / '+f2(x.tgt)+' ('+esc(x.tgtName)+')</dd>'+
+      peak(x)+'<dt>Stop / target</dt><dd>'+f2(x.stop)+' ('+esc(x.stopName)+') / '+f2(x.tgt)+' ('+esc(x.tgtName)+')</dd>'+
       (x.endM!=null&&x.status!=='untracked'?'<dt>Ended</dt><dd>'+esc(hm(x.endM))+(x.endPx!=null?' with '+esc(x.sym)+' at '+f2(x.endPx):'')+'</dd>':'')+
       (x.invalidWhy?'<dt>Why not valid</dt><dd>'+esc(x.invalidWhy)+'</dd>':'')+'<dt>Conditions</dt><dd class="small">'+esc(x.why)+'</dd></dl>'+
       '<label class="alnote"><span class="small soft">Review note</span><textarea rows="2" data-id="'+esc(x.id)+'" placeholder="Did you take it? What happened? What would you do differently?">'+esc(x.note||'')+'</textarea></label><span class="small soft alsaved" data-for="'+esc(x.id)+'">'+esc(SAVED[x.id]||'')+'</span></article>'}).join('')).join('')}
+function pk(x){if(x.hiPx==null&&x.hiOpt==null)return null;const bull=x.side==='c',mv=x.hiPx!=null?(x.hiPx-x.px)*(bull?1:-1):null,op=x.hiOpt!=null&&x.ask?(x.hiOpt-x.ask)/x.ask*100:null;return{mv,pc:mv!=null?mv/x.px*100:null,op}}
+function pbadge(x){const p=pk(x);if(!p||p.op==null)return'';return'<span class="alpk '+(p.op>0?'y':'n')+'">peak '+(p.op>=0?'+':'−')+Math.abs(Math.round(p.op))+'%</span>'}
+function peak(x){const p=pk(x);if(!p)return'';const lbl=x.status==='open'?'Best so far':x.status==='stop'?'Best before the stop':'Best before it ended';
+  return'<dt class="alpkt">'+lbl+'</dt><dd class="alpkd">'+(p.mv!=null?esc(x.sym)+' reached <b>'+f2(x.hiPx)+'</b> ('+(p.mv>=0?'+':'−')+Math.abs(p.mv).toFixed(2)+' in your favor, '+(p.pc>=0?'+':'−')+Math.abs(p.pc).toFixed(2)+'%)'+(x.hiM!=null?' at '+esc(hm(x.hiM)):''):'')+
+    (p.op!=null?' · contract up to <b>$'+f2(x.hiOpt)+'</b> <b class="'+(p.op>0?'up':'down')+'">('+(p.op>=0?'+':'−')+Math.abs(p.op).toFixed(0)+'%)</b>':'')+'</dd>'}
 $('alist').addEventListener('focusout',e=>{const t=e.target;if(t.tagName!=='TEXTAREA'||!DB)return;const id=t.dataset.id,row=ROWS.find(x=>x.id===id);if(!row||(row.note||'')===t.value)return;
   const msg=document.querySelector('[data-for="'+CSS.escape(id)+'"]');if(SAVING.has(id))return;SAVING.add(id);row.note=t.value;SAVED[id]='Saving…';if(msg)msg.textContent='Saving…';
   DB.collection('alerts').doc(id).update({note:t.value.slice(0,2000)}).then(()=>{SAVED[id]='Saved ✓';const m=document.querySelector('[data-for="'+CSS.escape(id)+'"]');if(m)m.textContent='Saved ✓'}).catch(err=>{if(msg)msg.textContent='Couldn\'t save the note: '+(err&&err.message||'error')}).finally(()=>SAVING.delete(id))});

@@ -1043,15 +1043,24 @@ function logAlert(g){if(!g.con||!LIVE)return;const src=g.con.r&&g.con.r.exp;if(!
   if(AL.rows.some(x=>x.id===id))return;
   const row={ts:Date.now(),d:n.ymd,m:n.min,sym:g.sym,side:g.side,con:g.con.name,ask:+r.ask.toFixed(2),delta:+r.d.toFixed(2),px:+g.c.price.toFixed(2),
     stop:+pl.stop.v.toFixed(2),stopName:pl.stop.name,tgt:+pl.t1.v.toFixed(2),tgtName:pl.t1.name,size:/half size/.test(g.sub)?'half':'full',
-    why:g.chips.map(k=>k.t).join(' · ').slice(0,400),status:'open'};
+    why:g.chips.map(k=>k.t).join(' · ').slice(0,400),status:'open',oid:r.id||null,hiPx:+g.c.price.toFixed(2),hiM:n.min,hiOpt:+r.ask.toFixed(2)};
   AL.rows.unshift(Object.assign({id},row));drawAlerts();alSave(id,row)}
-/* settle open alerts against price: target, stop, or the 12:45 exit */
-function alResolve(){if(!AL.ready||!LIVE)return;const n=pt();
-  AL.rows.forEach(x=>{if(x.status!=='open')return;let st=null,px=null;
+/* settle open alerts against price: target, stop, or the 12:45 exit; track how far each one ran in your favor first */
+const alBetter=(x,P)=>x.side==='c'?P>x.hiPx:P<x.hiPx;
+async function alResolve(){if(!AL.ready||!LIVE)return;const n=pt(),dirty=new Set(),open=AL.rows.filter(x=>x.status==='open');
+  open.forEach(x=>{if(x.d<n.ymd)return;const c=C(x.sym);if(!c||!c.isToday)return;if(x.hiPx==null){x.hiPx=x.px;x.hiM=x.m}
+    const bull=x.side==='c',cand=(BARS[x.sym]||[]).filter(b=>b.ymd===x.d&&b.m>=x.m).map(b=>({v:bull?b.h:b.l,m:b.m})).concat([{v:c.price,m:n.min}]);
+    cand.forEach(k=>{const hitStop=bull?k.v<=x.stop:k.v>=x.stop;if(!hitStop&&alBetter(x,k.v)){x.hiPx=+k.v.toFixed(2);x.hiM=k.m;dirty.add(x.id)}})});
+  const ids=[...new Set(open.filter(x=>x.d===n.ymd&&x.oid).map(x=>x.oid))];
+  if(ids.length&&MCP){try{const p=PAY(await MCP.callTool('Robinhood','get_option_quotes',{instrument_ids:ids}));
+    ((p&&p.data&&p.data.results)||[]).forEach(r=>{const q=r.quote||r,id=q.instrument_id,mk=+q.mark_price||0;if(!mk)return;
+      open.forEach(x=>{if(x.oid===id&&x.status==='open'&&mk>(x.hiOpt||0)){x.hiOpt=+mk.toFixed(2);x.hiOptM=n.min;dirty.add(x.id)}})})}catch(e){}}
+  open.forEach(x=>{let st=null,px=null;
     if(x.d<n.ymd)st='untracked';
-    else{const c=C(x.sym);if(!c||!c.isToday)return;const P=c.price,bull=x.side==='c';px=+P.toFixed(2);
-      st=(bull?P<=x.stop:P>=x.stop)?'stop':(bull?P>=x.tgt:P<=x.tgt)?'target':n.min>=765?'time':null}
-    if(!st)return;const upd=Object.assign({},x,{status:st,endM:n.min,endPx:px});delete upd.id;Object.assign(x,{status:st,endM:n.min,endPx:px});alSave(x.id,upd)});
+    else{const c=C(x.sym);if(c&&c.isToday){const P=c.price,bull=x.side==='c';px=+P.toFixed(2);
+      st=(bull?P<=x.stop:P>=x.stop)?'stop':(bull?P>=x.tgt:P<=x.tgt)?'target':n.min>=765?'time':null}}
+    if(st){Object.assign(x,{status:st,endM:n.min,endPx:px});dirty.add(x.id)}});
+  dirty.forEach(id=>{const x=AL.rows.find(r=>r.id===id);if(!x)return;const upd=Object.assign({},x);delete upd.id;alSave(id,upd)});
   drawAlerts()}
 function drawAlerts(){const a=$('allink');if(!a)return;const n=pt(),t=AL.rows.filter(x=>x.d===n.ymd&&x.status!=='invalid').length;
   a.textContent='Alert log'+(AL.ready&&t?' ('+t+' today)':'')+' ↗';a.title=AL.err||'Every CALLS/PUTS alert, saved for review'}
