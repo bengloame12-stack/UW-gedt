@@ -977,19 +977,24 @@ function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(
 
 {const _dG=drawGo;drawGo=function(){_dG();try{trackTrade();drawTrade()}catch(e){}}}
 drawBell();drawGuard();drawScore();drawGo();
-
-/* ---------- v3: profit stop: once the day is green, give back at most $150 of the day's best (reads only) ---------- */
-const PROT={give:150};const PKEY='tdesk.pstop.v3';try{localStorage.removeItem('tdesk.prot.v3');localStorage.removeItem('tdesk.protacct.v3')}catch(e){}
-function dayFloor(){if(!LIVE||GUARD.day==null)return null;let s=LS.get(PKEY,{});if(!s||s.d!==pt().ymd||typeof s.peak!=='number'||!isFinite(s.peak))s={d:pt().ymd,peak:0};if(!isFinite(GUARD.day))return null;
+/* ---------- v3: profit stop: once the day is green, keep a share of the day's best that grows with it (reads only) ---------- */
+const PKEY='tdesk.pstop.v3';try{localStorage.removeItem('tdesk.prot.v3');localStorage.removeItem('tdesk.protacct.v3')}catch(e){}
+/* best today -> what you keep: under $100 give back max $100; $100+ keep 30%; $300+ keep 50%; $600+ keep 70% */
+const PTIERS=[[600,70],[300,50],[100,30],[0,0]];
+const keepPct=pk=>PTIERS.find(t=>pk>=t[0])[1];
+function dayFloor(){if(!LIVE||GUARD.day==null||!isFinite(GUARD.day))return null;let s=LS.get(PKEY,{});if(!s||s.d!==pt().ymd||typeof s.peak!=='number'||!isFinite(s.peak))s={d:pt().ymd,peak:0};
   if(GUARD.day>s.peak){s.peak=GUARD.day;LS.set(PKEY,s)}
-  if(s.peak<=0)return null;const floor=Math.max(-GUARD.max,s.peak-PROT.give);return{peak:s.peak,floor,hit:GUARD.day<=floor}}
+  if(s.peak<=0)return null;const k=keepPct(s.peak),floor=k?Math.round(s.peak*k/100):Math.round(s.peak-100);return{peak:s.peak,k,floor,hit:GUARD.day<=floor}}
+const keepTxt=f=>f.k?'keep '+f.k+'% of it':'small day: give back max $100';
 {const _gi=guardInfo;guardInfo=function(){const g=_gi();if(!g||!g.chip.ok)return g;const f=dayFloor();if(!f)return g;
-  if(f.hit)return{chip:{ok:false,t:'Day P&L '+usd0(GUARD.day)+' · profit stop '+usd0(f.floor)},why:'profit stop hit: you gave back $'+Math.round(f.peak-GUARD.day)+' from today\'s best ('+usd0(f.peak)+'). Keep the '+usd0(GUARD.day)+': no new trades today'};
+  if(f.hit)return{chip:{ok:false,t:'Day P&L '+usd0(GUARD.day)+' · profit stop '+usd0(f.floor)},why:'profit stop hit: today\'s best was '+usd0(f.peak)+' and you are back to '+usd0(GUARD.day)+'. Keep it: no new trades today'};
   return{chip:{ok:true,t:'Day P&L '+usd0(GUARD.day)+' · stop at '+usd0(f.floor)}}}}
 function drawProt(){const el=$('protline');if(!el)return;const f=dayFloor();
   el.hidden=false;el.className='protline'+(f&&f.hit?' hit':'');
-  if(!f){el.textContent=!LIVE?'🛡 Profit stop: once you are green today, give back max $'+PROT.give+' (not $'+GUARD.max+') · live in Claude':GUARD.day==null?'🛡 Profit stop: checking today\'s P&L…':'🛡 Profit stop: turns on once you are green today (now '+usd0(GUARD.day)+'). Then give back max $'+PROT.give+', not $'+GUARD.max+'.';return}
-  el.textContent=f.hit?'🛡 Profit stop hit: today\'s best '+usd0(f.peak)+', now '+usd0(GUARD.day)+'. Done for today.':'🛡 Profit stop: best today '+usd0(f.peak)+' → stop trading at '+usd0(f.floor)+' (give back max $'+PROT.give+', not $'+GUARD.max+')'}
+  const rule='under $100 give back max $100; keep 30% of a $100+ day, 50% of $300+, 70% of $600+';
+  if(!f){el.textContent=!LIVE?'🛡 Profit stop: once you are green today, '+rule+' · live in Claude':GUARD.day==null?'🛡 Profit stop: checking today\'s P&L…':'🛡 Profit stop: turns on once you are green today (now '+usd0(GUARD.day)+'). Then '+rule+'.';el.title=rule;return}
+  el.title=rule;
+  el.textContent=f.hit?'🛡 Profit stop hit: today\'s best '+usd0(f.peak)+', now '+usd0(GUARD.day)+'. Done for today.':'🛡 Profit stop: best today '+usd0(f.peak)+' → stop trading at '+usd0(f.floor)+' ('+keepTxt(f)+')'}
 {const _dG2=drawGo;drawGo=function(){_dG2();try{drawProt()}catch(e){}}}
 drawProt();
 
