@@ -210,6 +210,9 @@ body.focus .optile .obest{padding:6px 10px}
 /* profit stop: one line on top of the banner */
 .protline{font-size:13px;font-weight:600;margin:-4px 0 8px;padding:3px 10px;border:2px solid var(--line);border-radius:999px;display:inline-block}
 .protline.hit{border-color:var(--ink);background:#FFD0CA;color:#5A1A12}
+
+/* the grade-pill .gp rule also hit the PUTS banner (class go gp): undo it there */
+.tile.go.gp{font:inherit;border-radius:20px;padding:14px 18px;border:3px solid var(--ink)}
 .alstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
 .alstats div{border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--soft)}.alstats b{display:block;font:600 24px var(--fd);color:var(--ink)}
 .alday{margin:18px 0 8px;font:600 17px var(--fd)}
@@ -224,10 +227,12 @@ body.focus .optile .obest{padding:6px 10px}
 
 .alpk{font:700 12.5px var(--fb);padding:2px 9px;border-radius:999px;border:2px solid var(--ink)}.alpk.y{background:#CFF1BE;color:#17310E}.alpk.n{background:#FFD0CA;color:#5A1A12}
 .alg dt.alpkt{color:var(--ink)}.alg dd.alpkd{background:light-dark(#FFF4D6,#3A3220);border-radius:8px;padding:2px 8px}
+
+.allim{font:700 12px var(--fb);padding:2px 9px;border-radius:999px;border:2px dashed var(--ink);background:light-dark(#FFE9B8,#4A3E1E);color:var(--ink)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
-  <div><h1>Alert log <span class="v2">v4.2</span></h1><div class="soft small">Every CALLS / PUTS alert the trading desk flagged, saved for review. Times in PT.</div></div>
+  <div><h1>Alert log <span class="v2">v4.2</span></h1><div class="soft small">Every CALLS / PUTS alert the trading desk flagged, saved for review. Calls the desk held back because your daily loss limit or profit stop was on are saved too, marked “Limit on”. Times in PT.</div></div>
   <div class="bar"><a class="btn" href="index.html">← Back to the desk</a></div>
 </header>
 <section class="tile" aria-labelledby="alh">
@@ -255,12 +260,12 @@ let DB=null,ROWS=[],READY=false,ERR=null,R='week',SF='all';const SAVING=new Set(
 function inRange(x){const t=today();return R==='all'||(R==='today'?x.d===t:R==='week'?x.d>=weekStart():x.d.slice(0,7)===t.slice(0,7))}
 function draw(){const all=ROWS.filter(inRange),rows=all.filter(x=>x.status!=='invalid'),shown=all.filter(x=>SF==='all'?true:x.status===SF);
   const k=s=>rows.filter(x=>x.status===s).length,done=k('target')+k('stop')+k('time');
-  $('alstats').innerHTML=rows.length?['<div><b>'+rows.length+'</b>alert'+(rows.length===1?'':'s')+'</div>','<div><b class="up">'+k('target')+'</b>hit target</div>','<div><b class="down">'+k('stop')+'</b>stopped</div>','<div><b>'+k('time')+'</b>12:45 exits</div>','<div><b>'+(done?Math.round(k('target')/done*100)+'%':'—')+'</b>target rate</div>'].join(''):'';
+  $('alstats').innerHTML=rows.length?['<div><b>'+rows.length+'</b>alert'+(rows.length===1?'':'s')+'</div>','<div><b class="up">'+k('target')+'</b>hit target</div>','<div><b class="down">'+k('stop')+'</b>stopped</div>','<div><b>'+k('time')+'</b>12:45 exits</div>','<div><b>'+(done?Math.round(k('target')/done*100)+'%':'—')+'</b>target rate</div>'].concat(rows.some(x=>x.blocked)?['<div><b>'+rows.filter(x=>x.blocked).length+'</b>with your limit on</div>']:[]).join(''):'';
   $('alempty').hidden=!!shown.length;
   $('alempty').textContent=ERR||(!READY?'Loading the alert log…':rows.length?'No alerts match this filter.':'No alerts in this range yet. They are saved here the moment the desk says CALLS or PUTS.');
   const days=[...new Set(shown.map(x=>x.d))];
   $('alist').innerHTML=days.map(d=>'<h3 class="alday">'+esc(dayLong(d))+'</h3>'+shown.filter(x=>x.d===d).map(x=>{const r=RES[x.status]||[x.status,'u'];
-    return '<article class="alc"><div class="alc1"><span class="num soft">'+esc(hm(x.m))+'</span><b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b><span class="alr '+r[1]+'">'+esc(r[0])+'</span>'+pbadge(x)+'</div>'+
+    return '<article class="alc"><div class="alc1"><span class="num soft">'+esc(hm(x.m))+'</span><b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b><span class="alr '+r[1]+'">'+esc(r[0])+'</span>'+pbadge(x)+(x.blocked?'<span class="allim" title="Your daily '+esc(x.blocked)+' was on, so the desk said WAIT and did not alert. Saved to track the board anyway.">Limit on · not alerted</span>':'')+'</div>'+
       '<dl class="alg"><dt>Entry</dt><dd>ask $'+f2(x.ask)+' · Δ '+esc(x.delta)+' · '+esc(x.size)+' size · '+esc(x.sym)+' at '+f2(x.px)+'</dd>'+
       peak(x)+'<dt>Stop / target</dt><dd>'+f2(x.stop)+' ('+esc(x.stopName)+') / '+f2(x.tgt)+' ('+esc(x.tgtName)+')</dd>'+
       (x.endM!=null&&x.status!=='untracked'?'<dt>Ended</dt><dd>'+esc(hm(x.endM))+(x.endPx!=null?' with '+esc(x.sym)+' at '+f2(x.endPx):'')+'</dd>':'')+

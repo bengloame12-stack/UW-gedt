@@ -210,6 +210,9 @@ body.focus .optile .obest{padding:6px 10px}
 /* profit stop: one line on top of the banner */
 .protline{font-size:13px;font-weight:600;margin:-4px 0 8px;padding:3px 10px;border:2px solid var(--line);border-radius:999px;display:inline-block}
 .protline.hit{border-color:var(--ink);background:#FFD0CA;color:#5A1A12}
+
+/* the grade-pill .gp rule also hit the PUTS banner (class go gp): undo it there */
+.tile.go.gp{font:inherit;border-radius:20px;padding:14px 18px;border:3px solid var(--ink)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -870,15 +873,18 @@ function goState(sym){
   /* verdict */
   if(sess)out.why.push(sess);
   let ecoHeavy=false;if(typeof econInfo==='function'){const ei=econInfo();if(ei){out.chips.push(ei.chip);ecoHeavy=ei.heavy}}
-  if(typeof guardInfo==='function'){const gi=guardInfo();if(gi){out.chips.unshift(gi.chip);if(gi.why)out.why.unshift(gi.why)}}
+  let gwhy=null;if(typeof guardInfo==='function'){const gi=guardInfo();if(gi){out.chips.unshift(gi.chip);if(gi.why){out.why.unshift(gi.why);gwhy=gi.why}}}
   if(!side)out.why.push('checklist is only '+best+'/4: wait for 3');
   if(side&&!con)out.why.push(conTxt.replace(/^No contract passes/,'no contract passes all 4 gates').replace(/^Contract/,'contract'));
   if(!out.why.length){
     out.verdict=side==='c'?'calls':'puts';out.con=con;
-    const half=tideOk===false||ecoHeavy,pl=con.pl,u=sym==='SPX'?' pts':'';
+    const half=tideOk===false||ecoHeavy,pl=con.pl,u=sym==='SPX'?' pts':'';out.half=half;
     out.head=(side==='c'?'CALLS':'PUTS')+': '+con.name;
     out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+' · '+(half?'half size':'full size')+(half?(ecoHeavy?' (heavy news day)':' (tide is against you)'):'')+' · stop if '+sym+' '+(side==='c'?'falls to ':'rises to ')+f2(pl.stop.v)+' ('+pl.stop.name+') · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
-  }else{out.head='WAIT';out.sub=out.why[0].charAt(0).toUpperCase()+out.why[0].slice(1)+(out.why.length>1?' · also: '+out.why.slice(1).join(' · '):'')}
+  }else{out.head='WAIT';out.sub=out.why[0].charAt(0).toUpperCase()+out.why[0].slice(1)+(out.why.length>1?' · also: '+out.why.slice(1).join(' · '):'');
+    /* only your daily limit stands in the way: keep the board's call for the alert log (no chime, no tracker) */
+    if(gwhy&&side&&con&&out.why.every(w=>w===gwhy)){out.shadow={limit:/profit stop/.test(gwhy)?'profit stop':'loss limit'};out.con=con;out.half=tideOk===false||ecoHeavy;
+      out.sub+=' · Board\'s call without your limit: '+(side==='c'?'CALLS ':'PUTS ')+con.name+' (saved to the alert log for tracking, no alert)'}}
   return out}
 function drawGo(){const el=$('gobar');if(!el)return;let g;try{g=goState(SYM)}catch(e){return}
   if(typeof onVerdict==='function')onVerdict(g);
@@ -957,6 +963,8 @@ function onVerdict(g){if(!LIVE||g.sym!==SYM)return;const n=pt();
   if(g.verdict!=='wait'&&g.con){const key=n.ymd+':'+g.con.name,seen=LS.get('tdesk.alerted.v3',[]);
     if(!seen.includes(key)){LS.set('tdesk.alerted.v3',seen.concat(key).slice(-50));alertGo(g);if(typeof logAlert==='function')logAlert(g);
       if(!TRADE||TRADE.status!=='open'){TRADE={d:n.ymd,m:n.min,sym:g.sym,side:g.side,con:g.con.name,ask:g.con.r.ask,p:g.c.price,stop:g.con.pl.stop.v,tgt:g.con.pl.t1.v,stopN:g.con.pl.stop.name,tgtN:g.con.pl.t1.name,status:'open'};LS.set('tdesk.trade.v3',TRADE)}}}
+  else if(g.verdict==='wait'&&g.shadow&&g.con&&typeof logAlert==='function'&&typeof AL!=='undefined'&&AL.ready){const key=n.ymd+':'+g.con.name+':lim',seen=LS.get('tdesk.limlog.v3',[]);
+    if(!seen.includes(key)){LS.set('tdesk.limlog.v3',seen.concat(key).slice(-50));logAlert(g)}}
   trackTrade()}
 function trackTrade(){if(!TRADE||TRADE.status!=='open')return;const c=C(TRADE.sym);if(!c)return;const n=pt(),bull=TRADE.side==='c',P=c.price;
   const st=(bull?P<=TRADE.stop:P>=TRADE.stop)?'stop':(bull?P>=TRADE.tgt:P<=TRADE.tgt)?'target':n.min>=765?'time':null;
@@ -969,9 +977,9 @@ function drawTrade(){const el=$('gotrade');if(!TRADE){el.hidden=true;return}el.h
   $('trclr').onclick=()=>{TRADE=null;try{localStorage.removeItem('tdesk.trade.v3')}catch(e){}drawTrade()}}
 
 /* scorecard: one line */
-function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(typeof AL!=='undefined'&&AL.ready?AL.rows.map(x=>({d:x.d,res:x.status})):LS.get('tdesk.log.v3',[])).filter(x=>x.d>=mon&&x.res!=='untracked'&&x.res!=='invalid');
+function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(typeof AL!=='undefined'&&AL.ready?AL.rows.map(x=>({d:x.d,res:x.status,b:!!x.blocked})):LS.get('tdesk.log.v3',[])).filter(x=>x.d>=mon&&x.res!=='untracked'&&x.res!=='invalid');
   const k=r=>L.filter(x=>x.res===r).length;
-  const board=L.length?'Board calls this week: <b>'+L.length+'</b> · '+k('target')+' hit target · '+k('stop')+' stopped · '+k('time')+' timed out':'Board calls this week: none yet';
+  const board=L.length?'Board calls this week: <b>'+L.length+'</b> · '+k('target')+' hit target · '+k('stop')+' stopped · '+k('time')+' timed out'+(L.filter(x=>x.b).length?' · '+L.filter(x=>x.b).length+' while your limit was on':''):'Board calls this week: none yet';
   const mine=LIVE&&GUARD.week!=null?' · Your realized options P&amp;L this week: <b class="'+(GUARD.week<0?'down':'up')+'">'+usd0(GUARD.week)+'</b> over '+GUARD.wn+' closing trades':'';
   el.innerHTML=board+mine}
 
@@ -1044,11 +1052,11 @@ var AL={db:null,rows:[],ready:false,err:null,f:'week',busy:new Set()};
 const alId=(d,con)=>(d+'_'+con).replace(/[^A-Za-z0-9_-]+/g,'-');
 function alSave(id,data){if(!AL.db||AL.busy.has(id))return;AL.busy.add(id);
   AL.db.collection('alerts').doc(id).set(data).catch(e=>{AL.err='Couldn\'t save an alert ('+(e&&e.message||'error')+')';drawAlerts()}).finally(()=>AL.busy.delete(id))}
-function logAlert(g){if(!g.con||!LIVE)return;const src=g.con.r&&g.con.r.exp;if(!src||src<pt().ymd)return;const n=pt(),pl=g.con.pl,r=g.con.r,id=alId(n.ymd,g.con.name);
+function logAlert(g){if(!g.con||!LIVE)return;const src=g.con.r&&g.con.r.exp;if(!src||src<pt().ymd)return;const n=pt(),pl=g.con.pl,r=g.con.r,id=alId(n.ymd,g.con.name)+(g.shadow?'_lim':'');
   if(AL.rows.some(x=>x.id===id))return;
   const row={ts:Date.now(),d:n.ymd,m:n.min,sym:g.sym,side:g.side,con:g.con.name,ask:+r.ask.toFixed(2),delta:+r.d.toFixed(2),px:+g.c.price.toFixed(2),
-    stop:+pl.stop.v.toFixed(2),stopName:pl.stop.name,tgt:+pl.t1.v.toFixed(2),tgtName:pl.t1.name,size:/half size/.test(g.sub)?'half':'full',
-    why:g.chips.map(k=>k.t).join(' · ').slice(0,400),status:'open',oid:r.id||null,hiPx:+g.c.price.toFixed(2),hiM:n.min,hiOpt:+r.ask.toFixed(2)};
+    stop:+pl.stop.v.toFixed(2),stopName:pl.stop.name,tgt:+pl.t1.v.toFixed(2),tgtName:pl.t1.name,size:g.half!=null?(g.half?'half':'full'):/half size/.test(g.sub)?'half':'full',
+    why:g.chips.map(k=>k.t).join(' · ').slice(0,400),status:'open',oid:r.id||null,hiPx:+g.c.price.toFixed(2),hiM:n.min,hiOpt:+r.ask.toFixed(2)};if(g.shadow)row.blocked=g.shadow.limit;
   AL.rows.unshift(Object.assign({id},row));drawAlerts();alSave(id,row)}
 /* settle open alerts against price: target, stop, or the 12:45 exit; track how far each one ran in your favor first */
 const alBetter=(x,P)=>x.side==='c'?P>x.hiPx:P<x.hiPx;
