@@ -213,6 +213,11 @@ body.focus .optile .obest{padding:6px 10px}
 
 /* the grade-pill .gp rule also hit the PUTS banner (class go gp): undo it there */
 .tile.go.gp{font:inherit;border-radius:20px;padding:14px 18px;border:3px solid var(--ink)}
+
+.goheld{margin:0 0 10px;padding:8px 12px;border:2px dashed var(--ink);border-radius:12px;background:color-mix(in srgb,var(--paper) 88%,transparent);font-size:14px;width:fit-content;max-width:100%}
+.goheld .ghd{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.goheld .ghd a{font-weight:700;color:var(--ink);margin-left:auto}
+.goheld ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.goheld .allim{font:700 11.5px var(--fb);padding:1px 8px;border-radius:999px;border:2px dashed var(--ink);background:light-dark(#FFE9B8,#4A3E1E);color:var(--ink);white-space:nowrap}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -233,6 +238,7 @@ body.focus .optile .obest{padding:6px 10px}
   <div class="gotop"><div><div class="small soft">Trade or wait · <b id="gosym">QQQ</b></div><h2 class="gohead" id="gohead">WAIT</h2></div><div class="gomini"><span id="gomini" class="gomini"></span><button type="button" id="bell" aria-pressed="true" title="Chime and flash the tab when the banner says trade">🔔 Alerts on</button></div></div>
   <p class="gosub" id="gosub"></p>
   <p class="gotrade" id="gotrade" hidden></p>
+  <div class="goheld" id="goheld" hidden></div>
   <ul class="gochips" id="gochips"></ul>
   <div class="guard" id="guard"><span id="guardtxt">Daily max loss $275</span><label class="small" id="acctwrap" hidden><span class="soft">Account </span><select id="acct"></select></label></div>
   <div class="small soft" id="goasof"></div>
@@ -983,7 +989,7 @@ function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(
   const mine=LIVE&&GUARD.week!=null?' · Your realized options P&amp;L this week: <b class="'+(GUARD.week<0?'down':'up')+'">'+usd0(GUARD.week)+'</b> over '+GUARD.wn+' closing trades':'';
   el.innerHTML=board+mine}
 
-{const _dG=drawGo;drawGo=function(){_dG();try{trackTrade();drawTrade()}catch(e){}}}
+{const _dG=drawGo;drawGo=function(){_dG();try{trackTrade();drawTrade()}catch(e){}try{if(typeof drawHeld==='function')drawHeld()}catch(e){}}}
 drawBell();drawGuard();drawScore();drawGo();
 /* ---------- v3: profit stop: once the day is green, keep a share of the day's best that grows with it (reads only) ---------- */
 const PKEY='tdesk.pstop.v3';try{localStorage.removeItem('tdesk.prot.v3');localStorage.removeItem('tdesk.protacct.v3')}catch(e){}
@@ -1078,7 +1084,16 @@ async function alResolve(){if(!AL.ready||!LIVE)return;const n=pt(),dirty=new Set
     if(st){Object.assign(x,{status:st,endM:m,endPx:px});dirty.add(x.id)}});
   dirty.forEach(id=>{const x=AL.rows.find(r=>r.id===id);if(!x)return;const upd=Object.assign({},x);delete upd.id;alSave(id,upd)});
   drawAlerts()}
-function drawAlerts(){const a=$('allink');if(!a)return;const n=pt(),t=AL.rows.filter(x=>x.d===n.ymd&&x.status!=='invalid').length;
+/* today's not-triggered plays (your daily limit was on), shown on the desk */
+function drawHeld(){const el=$('goheld');if(!el)return;const n=pt(),H=AL.rows.filter(x=>x.blocked&&x.d===n.ymd&&x.status!=='invalid').sort((p,q)=>p.m-q.m);
+  if(!H.length){el.hidden=true;return}el.hidden=false;
+  const lbl=x=>x.blocked==='profit stop'?'profit stop':'daily loss limit';
+  el.innerHTML='<div class="ghd"><b>Not triggered today</b> <span class="soft small">· your limit was on, so these were held back and tracked only</span> <a href="alerts.html#held" target="_blank" rel="noopener">Alert log ↗</a></div><ul>'+H.map(x=>{
+    let res;if(x.status==='target')res='<b class="up">target hit ✓</b>';else if(x.status==='stop')res='<b class="down">stopped ✕</b>';else if(x.status==='time')res='<b>12:45 exit</b>';else if(x.status==='untracked')res='<span class="soft">not tracked</span>';
+    else{const c=C(x.sym),P=c?c.price:x.px,mv=(P-x.px)*(x.side==='c'?1:-1);res='open · <span class="'+(mv>=0?'up':'down')+'">'+sg(mv)+(x.sym==='SPX'?' pts':'')+(mv>=0?' toward target':' toward stop')+'</span>'}
+    const pk=x.hiOpt!=null&&x.ask?Math.round((x.hiOpt-x.ask)/x.ask*100):null;
+    return '<li><span class="num soft">'+hm(x.m)+'</span> <b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b> at $'+(+x.ask).toFixed(2)+' · '+res+(pk!=null&&pk>0?' · peak +'+pk+'%':'')+' <span class="allim">Not triggered · '+lbl(x)+'</span></li>'}).join('')+'</ul>'}
+function drawAlerts(){const a=$('allink');if(!a)return;drawHeld();const n=pt(),t=AL.rows.filter(x=>x.d===n.ymd&&x.status!=='invalid').length;
   a.textContent='Alert log'+(AL.ready&&t?' ('+t+' today)':'')+' ↗';a.title=AL.err||'Every CALLS/PUTS alert, saved for review'}
 (async()=>{let db=null;try{db=await claude.use('db')}catch(e){}if(!db){AL.err='The alert log isn\'t available in this view.';drawAlerts();return}
   AL.db=db;drawAlerts();const tmr=setTimeout(()=>{if(!AL.ready){AL.err='The alert log is taking a while to load.';drawAlerts()}},10000);
