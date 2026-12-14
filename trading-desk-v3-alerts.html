@@ -229,19 +229,31 @@ body.focus .optile .obest{padding:6px 10px}
 .alg dt.alpkt{color:var(--ink)}.alg dd.alpkd{background:light-dark(#FFF4D6,#3A3220);border-radius:8px;padding:2px 8px}
 
 .allim{font:700 12px var(--fb);padding:2px 9px;border-radius:999px;border:2px dashed var(--ink);background:light-dark(#FFE9B8,#4A3E1E);color:var(--ink)}
+.heldsec{border-style:dashed}.heldjump{display:inline-block;margin-top:10px;font-weight:700}
+.alheld{border-style:dashed}
+.heldjump{color:var(--ink)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
-  <div><h1>Alert log <span class="v2">v3</span></h1><div class="soft small">Every CALLS / PUTS alert the trading desk flagged, saved for review. Calls the desk held back because your daily loss limit or profit stop was on are saved too, marked “Limit on”. Times in PT.</div></div>
+  <div><h1>Alert log <span class="v2">v3</span></h1><div class="soft small">Every CALLS / PUTS alert the trading desk flagged, saved for review. Plays the desk held back because your daily limit was on are listed in their own section below, or pick “All together” to see everything in one list. Times in PT.</div></div>
   <div class="bar"><a class="btn" href="index.html">← Back to the desk</a></div>
 </header>
 <section class="tile" aria-labelledby="alh">
   <div class="hd"><h2 id="alh">Alerts</h2>
     <div class="fbar"><div class="seg" role="group" aria-label="Date range"><button type="button" data-r="today" aria-pressed="false">Today</button><button type="button" data-r="week" aria-pressed="true">This week</button><button type="button" data-r="month" aria-pressed="false">This month</button><button type="button" data-r="all" aria-pressed="false">All</button></div>
+    <div class="seg" role="group" aria-label="View"><button type="button" data-v="split" aria-pressed="true">Separate</button><button type="button" data-v="all" aria-pressed="false">All together</button></div>
     <div class="seg" role="group" aria-label="Result"><button type="button" data-s="all" aria-pressed="true">All</button><button type="button" data-s="target" aria-pressed="false">Hit target</button><button type="button" data-s="stop" aria-pressed="false">Stopped</button><button type="button" data-s="open" aria-pressed="false">Open</button></div></div></div>
   <div class="alstats" id="alstats"></div>
+  <a class="small heldjump" id="heldjump" href="#held" hidden></a>
   <div class="empty" id="alempty">Loading the alert log…</div>
   <div id="alist"></div>
+</section>
+<section class="tile heldsec" id="held" aria-labelledby="heldh">
+  <div class="hd"><h2 id="heldh">Would have triggered: held back by your limit</h2></div>
+  <p class="small soft" style="margin:6px 0 0">Full CALLS / PUTS setups the board found while your daily loss limit or profit stop was on. The desk said WAIT and didn't alert, but each play is tracked to its stop, target or the 12:45 exit, so you can see what the board would have done. The date and result filters above apply here too.</p>
+  <div class="alstats" id="heldstats"></div>
+  <div class="empty" id="heldempty">Loading…</div>
+  <div id="heldlist"></div>
 </section>
 <p class="small soft" style="text-align:center;margin:0">Analysis only. Alerts are the board's calls, not your fills. Results are judged on the stock price against the alert's stop and target, or the 12:45 exit.</p>
 </div>
@@ -256,21 +268,30 @@ const today=()=>FMT.format(new Date());
 const dayLong=ymd=>new Date(ymd+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
 const weekStart=()=>{const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)};
 const RES={open:['Open','o'],target:['Target hit ✓','y'],stop:['Stopped ✕','n'],time:['12:45 exit','t'],untracked:['Board was closed','u'],invalid:['Not valid','u']};
-let DB=null,ROWS=[],READY=false,ERR=null,R='week',SF='all';const SAVING=new Set(),SAVED={};
+let VIEW=(()=>{try{return localStorage.getItem('tdesk.alview')||'split'}catch(e){return'split'}})(),DB=null,ROWS=[],READY=false,ERR=null,R='week',SF='all';const SAVING=new Set(),SAVED={};
 function inRange(x){const t=today();return R==='all'||(R==='today'?x.d===t:R==='week'?x.d>=weekStart():x.d.slice(0,7)===t.slice(0,7))}
-function draw(){const all=ROWS.filter(inRange),rows=all.filter(x=>x.status!=='invalid'),shown=all.filter(x=>SF==='all'?true:x.status===SF);
-  const k=s=>rows.filter(x=>x.status===s).length,done=k('target')+k('stop')+k('time');
-  $('alstats').innerHTML=rows.length?['<div><b>'+rows.length+'</b>alert'+(rows.length===1?'':'s')+'</div>','<div><b class="up">'+k('target')+'</b>hit target</div>','<div><b class="down">'+k('stop')+'</b>stopped</div>','<div><b>'+k('time')+'</b>12:45 exits</div>','<div><b>'+(done?Math.round(k('target')/done*100)+'%':'—')+'</b>target rate</div>'].concat(rows.some(x=>x.blocked)?['<div><b>'+rows.filter(x=>x.blocked).length+'</b>with your limit on</div>']:[]).join(''):'';
-  $('alempty').hidden=!!shown.length;
-  $('alempty').textContent=ERR||(!READY?'Loading the alert log…':rows.length?'No alerts match this filter.':'No alerts in this range yet. They are saved here the moment the desk says CALLS or PUTS.');
-  const days=[...new Set(shown.map(x=>x.d))];
-  $('alist').innerHTML=days.map(d=>'<h3 class="alday">'+esc(dayLong(d))+'</h3>'+shown.filter(x=>x.d===d).map(x=>{const r=RES[x.status]||[x.status,'u'];
-    return '<article class="alc"><div class="alc1"><span class="num soft">'+esc(hm(x.m))+'</span><b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b><span class="alr '+r[1]+'">'+esc(r[0])+'</span>'+pbadge(x)+(x.blocked?'<span class="allim" title="Your daily '+esc(x.blocked)+' was on, so the desk said WAIT and did not alert. Saved to track the board anyway.">Limit on · not alerted</span>':'')+'</div>'+
+function card(x){const r=RES[x.status]||[x.status,'u'];return '<article class="alc'+(x.blocked?' alheld':'')+'"><div class="alc1"><span class="num soft">'+esc(hm(x.m))+'</span><b class="'+(x.side==='c'?'up':'down')+'">'+esc(x.con)+'</b><span class="alr '+r[1]+'">'+esc(r[0])+'</span>'+pbadge(x)+(x.blocked?'<span class="allim" title="The board found this setup, but your '+esc(x.blocked==='profit stop'?'profit stop':'daily loss limit')+' was on, so the desk said WAIT and did not alert. Saved to track the board anyway.">Not triggered · '+esc(x.blocked==='profit stop'?'profit stop':'daily loss limit')+'</span>':'')+'</div>'+
       '<dl class="alg"><dt>Entry</dt><dd>ask $'+f2(x.ask)+' · Δ '+esc(x.delta)+' · '+esc(x.size)+' size · '+esc(x.sym)+' at '+f2(x.px)+'</dd>'+
       peak(x)+'<dt>Stop / target</dt><dd>'+f2(x.stop)+' ('+esc(x.stopName)+') / '+f2(x.tgt)+' ('+esc(x.tgtName)+')</dd>'+
       (x.endM!=null&&x.status!=='untracked'?'<dt>Ended</dt><dd>'+esc(hm(x.endM))+(x.endPx!=null?' with '+esc(x.sym)+' at '+f2(x.endPx):'')+'</dd>':'')+
       (x.invalidWhy?'<dt>Why not valid</dt><dd>'+esc(x.invalidWhy)+'</dd>':'')+'<dt>Conditions</dt><dd class="small">'+esc(x.why)+'</dd></dl>'+
-      '<label class="alnote"><span class="small soft">Review note</span><textarea rows="2" data-id="'+esc(x.id)+'" placeholder="Did you take it? What happened? What would you do differently?">'+esc(x.note||'')+'</textarea></label><span class="small soft alsaved" data-for="'+esc(x.id)+'">'+esc(SAVED[x.id]||'')+'</span></article>'}).join('')).join('')}
+      '<label class="alnote"><span class="small soft">Review note</span><textarea rows="2" data-id="'+esc(x.id)+'" placeholder="Did you take it? What happened? What would you do differently?">'+esc(x.note||'')+'</textarea></label><span class="small soft alsaved" data-for="'+esc(x.id)+'">'+esc(SAVED[x.id]||'')+'</span></article>'}
+function stats(rows,extra){const k=s=>rows.filter(x=>x.status===s).length,done=k('target')+k('stop')+k('time');
+  return rows.length?['<div><b>'+rows.length+'</b>'+extra+(rows.length===1?'':'s')+'</div>','<div><b class="up">'+k('target')+'</b>hit target</div>','<div><b class="down">'+k('stop')+'</b>stopped</div>','<div><b>'+k('time')+'</b>12:45 exits</div>','<div><b>'+(done?Math.round(k('target')/done*100)+'%':'—')+'</b>target rate</div>'].join(''):''}
+function list(rows){const days=[...new Set(rows.map(x=>x.d))];return days.map(d=>'<h3 class="alday">'+esc(dayLong(d))+'</h3>'+rows.filter(x=>x.d===d).map(card).join('')).join('')}
+function draw(){const all=ROWS.filter(inRange).filter(x=>x.status!=='invalid'),pick=x=>SF==='all'?true:x.status===SF;
+  const tog=VIEW==='all',main=tog?all:all.filter(x=>!x.blocked),held=tog?[]:all.filter(x=>x.blocked);
+  $('alh').textContent=tog?'All together: alerts and not-triggered plays':'Alerts';$('held').hidden=tog;
+  document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===VIEW));
+  $('alstats').innerHTML=stats(main,tog?'call':'alert')+(tog&&all.some(x=>x.blocked)?'<div><b>'+all.filter(x=>x.blocked).length+'</b>not triggered (limit on)</div>':'');
+  const ms=main.filter(pick);$('alempty').hidden=!!ms.length;
+  $('alempty').textContent=ERR||(!READY?'Loading the alert log…':main.length?'No alerts match this filter.':'No alerts in this range yet. They are saved here the moment the desk says CALLS or PUTS.');
+  $('alist').innerHTML=list(ms);
+  $('heldstats').innerHTML=stats(held,'play');
+  const hs=held.filter(pick);$('heldempty').hidden=!!hs.length;
+  $('heldempty').textContent=ERR||(!READY?'Loading…':held.length?'No held-back plays match this filter.':'None in this range. When your daily loss limit or profit stop is on and the board still finds a full CALLS or PUTS setup, it is saved here and tracked the same way, with no alert.');
+  $('heldlist').innerHTML=list(hs);
+  const all2=main.length+held.length;$('heldjump').hidden=tog||!held.length;$('heldjump').textContent='Held back by your limit ('+held.length+') ↓'}
 function pk(x){if(x.hiPx==null&&x.hiOpt==null)return null;const bull=x.side==='c',mv=x.hiPx!=null?(x.hiPx-x.px)*(bull?1:-1):null,op=x.hiOpt!=null&&x.ask?(x.hiOpt-x.ask)/x.ask*100:null;return{mv,pc:mv!=null?mv/x.px*100:null,op}}
 function pbadge(x){const p=pk(x);if(!p||p.op==null)return'';return'<span class="alpk '+(p.op>0?'y':'n')+'">peak '+(p.op>=0?'+':'−')+Math.abs(Math.round(p.op))+'%</span>'}
 function peak(x){const p=pk(x);if(!p)return'';const lbl=x.status==='open'?'Best so far':x.status==='stop'?'Best before the stop':'Best before it ended';
@@ -280,6 +301,7 @@ $('alist').addEventListener('focusout',e=>{const t=e.target;if(t.tagName!=='TEXT
   const msg=document.querySelector('[data-for="'+CSS.escape(id)+'"]');if(SAVING.has(id))return;SAVING.add(id);row.note=t.value;SAVED[id]='Saving…';if(msg)msg.textContent='Saving…';
   DB.collection('alerts').doc(id).update({note:t.value.slice(0,2000)}).then(()=>{SAVED[id]='Saved ✓';const m=document.querySelector('[data-for="'+CSS.escape(id)+'"]');if(m)m.textContent='Saved ✓'}).catch(err=>{if(msg)msg.textContent='Couldn\'t save the note: '+(err&&err.message||'error')}).finally(()=>SAVING.delete(id))});
 document.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{R=b.dataset.r;document.querySelectorAll('[data-r]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()}));
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{VIEW=b.dataset.v;try{localStorage.setItem('tdesk.alview',VIEW)}catch(e){}draw()}));
 document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{SF=b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()}));
 draw();
 (async()=>{let db=null;try{db=await claude.use('db')}catch(e){}

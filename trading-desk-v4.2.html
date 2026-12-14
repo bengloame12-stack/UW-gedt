@@ -1127,7 +1127,7 @@ function drawTrade(){const el=$('gotrade');if(!TRADE){el.hidden=true;return}el.h
 /* scorecard: one line */
 function drawScore(){const el=$('score');if(!el)return;const mon=weekStart(),L=(typeof AL!=='undefined'&&AL.ready?AL.rows.map(x=>({d:x.d,res:x.status,b:!!x.blocked})):LS.get('tdesk.log.v3',[])).filter(x=>x.d>=mon&&x.res!=='untracked'&&x.res!=='invalid');
   const k=r=>L.filter(x=>x.res===r).length;
-  const board=L.length?'Board calls this week: <b>'+L.length+'</b> · '+k('target')+' hit target · '+k('stop')+' stopped · '+k('time')+' timed out'+(L.filter(x=>x.b).length?' · '+L.filter(x=>x.b).length+' while your limit was on':''):'Board calls this week: none yet';
+  const board=L.length?'Board calls this week: <b>'+L.length+'</b> · '+k('target')+' hit target · '+k('stop')+' stopped · '+k('time')+' timed out'+(L.filter(x=>x.b).length?' · <a href="alerts.html#held" target="_blank" rel="noopener">'+L.filter(x=>x.b).length+' would have triggered while your limit was on ↗</a>':''):'Board calls this week: none yet';
   const mine=LIVE&&GUARD.week!=null?' · Your realized options P&amp;L this week: <b class="'+(GUARD.week<0?'down':'up')+'">'+usd0(GUARD.week)+'</b> over '+GUARD.wn+' closing trades':'';
   el.innerHTML=board+mine}
 
