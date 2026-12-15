@@ -629,6 +629,8 @@ function drawSwing(){
 /* ---------- flow ---------- */
 const RULES={RepeatedHits:'Repeated hits',RepeatedHitsAscendingFill:'Repeated hits, rising fills',RepeatedHitsDescendingFill:'Repeated hits, falling fills',FloorTradeLargeCap:'Floor trade',FloorTradeMidCap:'Floor trade',FloorTradeSmallCap:'Floor trade',VolumeOverOi:'Volume over open interest',SweepsFollowedByFloor:'Sweeps, then floor',OtmEarningsFloor:'OTM floor before earnings',LowHistoricVolumeFloor:'Floor on unusual volume'};
 const IDXT=new Set(['QQQ','SPY','SPX','SPXW','NDX','NDXP','IWM']);
+/* stock price for a flow alert: Unusual Whales sends 0 for some index options (SPXW, NDXP), so fall back to the desk's own quote */
+function flowU(a){const u=+a.underlying_price;if(u>0)return u;const t=(a.ticker||'').toUpperCase(),root={SPXW:'SPX',NDXP:'NDX',RUTW:'RUT',VIXW:'VIX'}[t]||t.replace(/W$/,'');const q=(Q[root]||{}).last;if(q>0)return +q;try{const c=C(root);if(c&&c.price>0)return c.price}catch(e){}return 0}
 function flowRow(a){
   const ask=+a.total_ask_side_prem||0,bid=+a.total_bid_side_prem||0,tot=+a.total_premium||0,sh=ask+bid?ask/(ask+bid):.5,call=a.type==='call';
   const dir=sh>=.6?(call?'bull':'bear'):sh<=.4?(call?'bear':'bull'):'neutral';
@@ -639,14 +641,14 @@ function flowRow(a){
 function flowTable(tbId,emId,min,ff,sumId,fx){
   const tb=$(tbId),em=$(emId);
   const addD=n=>{const d=new Date(pt().ymd+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)},lim=addD(14),lim7=addD(7),wl=new Set(WL.syms);
-  const otm=a=>{if(!self.OTMONLY)return true;const k=+a.strike,u=+a.underlying_price||((Q[(a.ticker||'').replace(/W$/,'')]||{}).last);if(!k||!u)return true;return a.type==='call'?k>=u*.995:k<=u*1.005};
+  const otm=a=>{const k=+a.strike,u=flowU(a);if(!self.OTMONLY)return true;if(!k||!u)return false;return a.type==='call'?k>u:k<u};
   let rows=FLOW.filter(a=>(+a.total_premium||0)>=min&&(!a.expiry||a.expiry<=lim)&&otm(a)).map(flowRow);
   if(ff==='idx')rows=rows.filter(r=>IDXT.has(r.a.ticker));else if(ff==='wl')rows=rows.filter(r=>wl.has(r.a.ticker));else if(ff==='bull'||ff==='bear')rows=rows.filter(r=>r.dir===ff);
   if(fx==='d7')rows=rows.filter(r=>!r.a.expiry||r.a.expiry<=lim7);
   if(sumId){const bu=rows.filter(r=>r.dir==='bull').reduce((x,r)=>x+r.tot,0),be=rows.filter(r=>r.dir==='bear').reduce((x,r)=>x+r.tot,0),tot=bu+be;$(sumId).innerHTML=rows.length?'<span class="bb"><b class="up">Bullish '+mny(bu)+'</b><span class="bar"><i style="width:'+(tot?Math.round(bu/tot*100):50)+'%"></i></span><b class="down">Bearish '+mny(be)+'</b></span><span class="small soft">'+rows.length+' trade'+(rows.length>1?'s':'')+(rows.length>=50?' (newest 50)':'')+'</span>':''}
   rows.sort((a,b)=>b.t-a.t);rows=rows.slice(0,50);
   em.hidden=!!rows.length;em.textContent=FLOW.length?'Nothing matches this filter yet today.':'No alerts of '+mny(min)+'+ expiring within '+(fx==='d7'?'7 days':'2 weeks')+' yet today.';
-  tb.innerHTML=rows.map(r=>'<tr><td class="num">'+esc(tPT(r.t).replace(/:\d\d /,' '))+'</td><td class="w"><span class="act '+r.dir+'">'+esc(r.act)+' · '+(r.dir==='bull'?'bullish':r.dir==='bear'?'bearish':'neutral')+'</span><br><b>'+esc(r.con)+'</b>'+(r.zero?'<span class="tag">0DTE</span>':'')+(r.a.has_sweep?'<span class="tag">SWEEP</span>':'')+(r.a.has_floor?'<span class="tag">FLOOR</span>':'')+'<div class="small soft">stock '+esc(f2(r.a.underlying_price))+' · fill $'+esc(r.a.price)+'</div></td><td class="r num"><b>'+mny(r.tot)+'</b></td><td class="small">'+(r.sh>=.5?Math.round(r.sh*100)+'% at the ask':Math.round((1-r.sh)*100)+'% at the bid')+'</td><td class="small w">'+esc(RULES[r.a.alert_rule]||r.a.alert_rule||'')+'</td></tr>').join('');
+  tb.innerHTML=rows.map(r=>'<tr><td class="num">'+esc(tPT(r.t).replace(/:\d\d /,' '))+'</td><td class="w"><span class="act '+r.dir+'">'+esc(r.act)+' · '+(r.dir==='bull'?'bullish':r.dir==='bear'?'bearish':'neutral')+'</span><br><b>'+esc(r.con)+'</b>'+(r.zero?'<span class="tag">0DTE</span>':'')+(r.a.has_sweep?'<span class="tag">SWEEP</span>':'')+(r.a.has_floor?'<span class="tag">FLOOR</span>':'')+'<div class="small soft">stock '+esc(flowU(r.a)?f2(flowU(r.a)):'—')+' · fill $'+esc(r.a.price)+'</div></td><td class="r num"><b>'+mny(r.tot)+'</b></td><td class="small">'+(r.sh>=.5?Math.round(r.sh*100)+'% at the ask':Math.round((1-r.sh)*100)+'% at the bid')+'</td><td class="small w">'+esc(RULES[r.a.alert_rule]||r.a.alert_rule||'')+'</td></tr>').join('');
 }
 let FF2='all',FX='w2',FX2='w2';
 function drawFlow(){flowTable('flow','flowempty',25e4,FF,null,FX);flowTable('flow2','flowempty2',55e4,FF2,'flowsum2',FX2)}
@@ -697,6 +699,8 @@ function drawShorts(){
   $('shorts').innerHTML='<div class="hd2"><b>Most shorted on your list</b><span class="small soft">short interest reported '+esc(dayName(dt))+' (updates twice a month)</span></div><div class="optwrap"><table class="shtbl"><thead><tr><th>Stock</th><th>Short % of shares</th><th>Days to cover</th><th>Borrow fee</th><th>Short vol</th><th>Fuel</th></tr></thead><tbody>'+
     top.map(f=>'<tr><td><b>'+esc(f.sym)+'</b>'+(sq.has(f.sym)?' <span class="mini w" title="On squeeze watch">!</span>':'')+'</td><td class="num'+(f.si>=.1?' hot':'')+'">'+(f.si*100).toFixed(1)+'%</td><td class="num'+(f.dtc>=4?' hot':'')+'">'+f.dtc.toFixed(1)+'</td><td class="num'+(f.fee>=2?' hot':'')+'">'+(f.fee!=null?f.fee.toFixed(2)+'%':'—')+'</td><td class="num">'+(f.svLast!=null?Math.round(f.svLast*100)+'% <span class="soft">('+Math.round(f.svAvg*100)+')</span>':'<span class="soft">—</span>')+'</td><td><span class="fuel f'+Math.min(f.pts,4)+'" title="'+f.pts+' of 6 fuel points">'+esc(f.level)+'</span></td></tr>').join('')+'</tbody></table></div><div class="small soft">Short % uses shares outstanding. Short vol = share of last session\'s volume that was short sales (20-day average in brackets). Fuel adds points for high short %, 4+ days to cover, a borrow fee of 2%+, under 1M shares left to borrow, and rising short volume.</div>'}
 
+/* out-of-the-money only: a call's strike above the price, a put's strike below it */
+const otmOK=(r,side,px)=>!(px>0)||(side==='c'?r.k>px:r.k<px);
 
 /* ---------- option lookups shared by the contract check and swing ideas (read-only) ---------- */
 const CHAINS={};
@@ -706,7 +710,7 @@ function stepFor(sym,p){if(sym==='QQQ'||sym==='SPY'||sym==='IWM')return 1;if(sym
 async function chainFor(sym){if(CHAINS[sym])return CHAINS[sym];const p=PAY(await MCP.callTool('Robinhood','get_option_chains',{underlying_symbol:sym}));const ch=((p&&p.data&&p.data.chains)||[]);
   const pick=sym==='SPX'?ch.find(x=>x.symbol==='SPXW'):ch.find(x=>x.symbol===sym&&!x.settle_on_open)||ch.find(x=>!x.settle_on_open)||ch[0];if(!pick)throw new Error('no chain');return CHAINS[sym]={id:pick.id,exps:pick.expiration_dates||[]}}
 async function quoteRows(insts){const ids=insts.map(i=>i.id);const p=PAY(await MCP.callTool('Robinhood','get_option_quotes',{instrument_ids:ids}));const by=new Map(insts.map(i=>[i.id,i]));let asof=0;
-  const rows=((p&&p.data&&p.data.results)||[]).map(x=>{const q=x.quote||{},i=by.get(q.instrument_id);if(!i||q.delta==null)return null;const t=Date.parse(q.updated_at)||Date.now();if(t>asof)asof=t;return{k:+i.strike_price,exp:i.expiration_date,id:i.id,bid:+q.bid_price||0,ask:+q.ask_price||0,mark:+q.mark_price||0,d:Math.abs(+q.delta),g:+q.gamma||0,th:+q.theta||0,iv:+q.implied_volatility||0,vol:+q.volume||0,oi:+q.open_interest||0}}).filter(Boolean);
+  const rows=((p&&p.data&&p.data.results)||[]).map(x=>{const q=x.quote||{},i=by.get(q.instrument_id);if(!i||q.delta==null)return null;const t=Date.parse(q.updated_at)||Date.now();if(t>asof)asof=t;return{k:+i.strike_price,ty:i.type,exp:i.expiration_date,id:i.id,bid:+q.bid_price||0,ask:+q.ask_price||0,mark:+q.mark_price||0,d:Math.abs(+q.delta),g:+q.gamma||0,th:+q.theta||0,iv:+q.implied_volatility||0,vol:+q.volume||0,oi:+q.open_interest||0}}).filter(Boolean);
   return{rows,asof:new Date(asof||Date.now())}}
 
 /* ---------- contract checker (analysis only: never places orders) ---------- */
@@ -735,7 +739,7 @@ function grade(r,side,pl){const sp=r.ask-r.bid,up=r.d*pl.dT+.5*(r.g||0)*pl.dT*pl
   return Object.assign({},r,{sp,rr,up:up*100,dn:dn*100,g,pass:Object.values(g).filter(Boolean).length})}
 function optBest(rows){const ok=rows.filter(r=>r.pass===4).sort((a,b)=>Math.abs(a.d-.4)-Math.abs(b.d-.4));if(ok.length)return{r:ok[0],all:true};const near=rows.slice().sort((a,b)=>b.pass-a.pass||Math.abs(a.d-.4)-Math.abs(b.d-.4));return near.length?{r:near[0],all:false}:null}
 function optGraded(sym,side,b){const c=C(sym);if(!c)return null;const pl=optPlan(c,side);
-  if(b!=null){const res=ores(okey(sym,side,b));if(!res||!res.rows)return null;return{pl,res,b,rows:res.rows.map(r=>grade(r,side,pl))}}
+  if(b!=null){const res=ores(okey(sym,side,b));if(!res||!res.rows)return null;return{pl,res,b,rows:res.rows.filter(r=>otmOK(r,side,c.price)).map(r=>grade(r,side,pl))}}
   const all=OB.map(o=>optGraded(sym,side,o.b)).filter(Boolean);if(!all.length)return null;
   return all.find(x=>x.rows.some(r=>r.pass===4))||all[0]}
 const conName=(sym,side,r)=>sym+' '+mmdd(r.exp)+' '+(+r.k)+(side==='c'?'C':'P');
@@ -772,7 +776,7 @@ async function runOpt(){
     try{const exps=expsFor(sym,ch,o.b);if(!exps.length){OPT.res[key]={none:o.b==='0'?(pt().min>=765&&ch.exps.includes(pt().ymd)?'Past 12:45: no new same-day trades.':'No '+sym+' contracts expire today.'):'No '+sym+' expiry 1–2 trading days out.'};continue}
       const st=stepFor(sym,c.price);let got=null;
       for(const exp of exps){const ik=key+':'+exp;let insts=OPT.inst[ik];
-        if(!insts){const base=side==='c'?Math.floor(c.price/st)*st:Math.ceil(c.price/st)*st,ks=[];for(let j=0;j<8;j++)ks.push(+(base+(side==='c'?1:-1)*j*st).toFixed(2));
+        if(!insts){const base=side==='c'?Math.floor(c.price/st)*st+st:Math.ceil(c.price/st)*st-st,ks=[];for(let j=0;j<8;j++)ks.push(+(base+(side==='c'?1:-1)*j*st).toFixed(2));
           const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:exp,type:side==='c'?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
           insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(i=>i.state==='active'&&i.tradability==='tradable');OPT.inst[ik]=insts}
         if(!insts.length)continue;const q=await quoteRows(insts),pl=optPlan(c,side),pass=q.rows.map(r=>grade(r,side,pl)).some(r=>r.pass===4);
@@ -803,7 +807,7 @@ function swFlow(sym,dir,exps){let best=null;FLOW.forEach(a=>{if((a.ticker||'')!=
 function swExp(ch,sym,dir){const ok=ch.exps.filter(e=>{const d=dteOf(e);return d>=6&&d<=16}).sort();
   if(!ok.length){const later=ch.exps.filter(e=>dteOf(e)>=5).sort();return later.length?{exp:later[0],flow:null}:null}
   const f=swFlow(sym,dir,ok);return f?{exp:f.a.expiry,flow:f}:{exp:ok.find(e=>dteOf(e)>=8)||ok[0],flow:null}}
-function swPick(rows,sym){const cap=swCap(sym);if(cap)rows=rows.filter(r=>r.ask>0&&r.ask<=cap&&r.d>=.15);const inR=rows.filter(r=>r.d>=.35&&r.d<=.60&&r.ask>0);return (inR.length?inR:rows.filter(r=>r.ask>0)).sort((a,b)=>Math.abs(a.d-.45)-Math.abs(b.d-.45))[0]||null}
+function swPick(rows,sym,dir){const px=(C(sym)||{}).price||(Q[sym]||{}).last;if(dir)rows=rows.filter(r=>otmOK(r,dir==='bull'?'c':'p',px));const cap=swCap(sym);if(cap)rows=rows.filter(r=>r.ask>0&&r.ask<=cap&&r.d>=.15);const inR=rows.filter(r=>r.d>=.35&&r.d<=.60&&r.ask>0);return (inR.length?inR:rows.filter(r=>r.ask>0)).sort((a,b)=>Math.abs(a.d-.45)-Math.abs(b.d-.45))[0]||null}
 function swPlan(i,r){const P=i.price,d=dcalc(i.sym),A=d?d.atr:P*.02,bull=i.dir==='bull';
   const tgt=i.tgt!=null?i.tgt:(bull?P+2*A:P-2*A),stp=i.inv!=null?i.inv:(bull?P-1.5*A:P+1.5*A);
   const dT=Math.abs(tgt-P),dS=Math.abs(P-stp),ent=r.ask||r.mark,mid=r.mark||ent;
@@ -814,7 +818,7 @@ const pc0=v=>(v>=0?'+':'−')+Math.abs(Math.round(v*100))+'%';
 function swHtml(i){if(i.dir==='warn')return'';const res=SWO.res[i.sym+':'+i.dir];
   if(!res)return '<div class="swc wait small soft">'+(LIVE?(SWO.busy?'Finding a 1–2 week contract…':'A 1–2 week contract idea loads shortly.'):'Open this board in Claude for a live 1–2 week contract idea.')+'</div>';
   if(res.err)return '<div class="swc wait small soft">'+esc(res.err)+'</div>';
-  const r=swPick(res.rows,i.sym);if(!r)return '<div class="swc wait small soft">'+(swCap(i.sym)&&res.rows.some(x=>x.ask>0)?'No '+esc(i.sym)+' contract 1–2 weeks out is under $'+SWMAX.toFixed(2)+' with a usable delta, so no contract idea here.':'No quotes came back for '+esc(i.sym)+' contracts 1–2 weeks out.')+'</div>';
+  const r=swPick(res.rows,i.sym,i.dir);if(!r)return '<div class="swc wait small soft">'+(swCap(i.sym)&&res.rows.some(x=>x.ask>0)?'No '+esc(i.sym)+' contract 1–2 weeks out is under $'+SWMAX.toFixed(2)+' with a usable delta, so no contract idea here.':'No quotes came back for '+esc(i.sym)+' contracts 1–2 weeks out.')+'</div>';
   const p=swPlan(i,r),side=i.dir==='bull'?'C':'P',u=i.sym==='SPX'?'':'',days=Math.max(0,Math.round(dteOf(r.exp))),fl=res.flow||swFlow(i.sym,i.dir,[r.exp]);
   const under=i.dir==='bull'?'below':'above';
   return '<div class="swc"><div class="swh"><b>Contract idea: '+esc(i.sym)+' '+mmdd(r.exp)+' '+(+r.k)+side+'</b><span class="small soft">'+days+' days · ask $'+r.ask.toFixed(2)+' · Δ '+r.d.toFixed(2)+(res.src==='snap'?' · sample':'')+'</span></div>'+
@@ -823,17 +827,17 @@ function swHtml(i){if(i.dir==='warn')return'';const res=SWO.res[i.sym+':'+i.dir]
     '<dt>Time stop</dt><dd>Out by '+esc(dayName(exitBy(r.exp)))+' if it hasn\'t worked'+(p.theta?' · time decay about $'+p.theta.toFixed(2)+' a day':'')+'</dd>'+
     '<dt>Flow</dt><dd>'+(fl?esc(mny(fl.tot))+' of '+(i.dir==='bull'?'call':'put')+' buying in '+esc(fl.con)+' agrees':'No big '+(i.dir==='bull'?'call':'put')+' buying in this expiry yet')+'</dd></dl>'+
     '<div class="small soft">'+(p.wide?'Spread $'+p.sp.toFixed(2)+' is wide: use a limit near the middle ($'+r.mark.toFixed(2)+'). ':'Spread $'+p.sp.toFixed(2)+'. ')+'Option prices at each level are rough, from delta and gamma, before time decay.</div></div>'}
-function swCtx(i){const res=SWO.res[i.sym+':'+i.dir];if(!res||!res.rows)return null;const r=swPick(res.rows,i.sym);if(!r)return null;const p=swPlan(i,r);
+function swCtx(i){const res=SWO.res[i.sym+':'+i.dir];if(!res||!res.rows)return null;const r=swPick(res.rows,i.sym,i.dir);if(!r)return null;const p=swPlan(i,r);
   return{contract:i.sym+' '+mmdd(r.exp)+' '+(+r.k)+(i.dir==='bull'?'C':'P'),ask:r.ask,delta:+r.d.toFixed(2),take_profit_half_at:+p.half.toFixed(2),take_profit_at:+p.tgt.toFixed(2),stop_close_beyond:+p.stp.toFixed(2),est_option_at_target:+p.t2.toFixed(2),est_option_at_stop:+p.sl.toFixed(2),exit_by:exitBy(r.exp)}}
 async function swRun(){if(!MCP||SWO.busy)return;const list=(SWG||[]).filter(i=>i.dir!=='warn').slice(0,4).filter(i=>{const x=SWO.res[i.sym+':'+i.dir];return !x||x.src==='snap'||Date.now()-x.t>20*60e3});if(!list.length)return;
   SWO.busy=true;drawSwing();
   for(const i of list){const key=i.sym+':'+i.dir;try{const ch=await chainFor(i.sym),pick=swExp(ch,i.sym,i.dir);if(!pick)throw new Error('no expirations 1–2 weeks out');
-      const st=stepFor(i.sym,i.price),bull=i.dir==='bull',base=bull?Math.floor(i.price/st)*st-st:Math.ceil(i.price/st)*st+st,ks=[];for(let j=0;j<6;j++)ks.push(+(base+(bull?1:-1)*j*st).toFixed(2));
+      const st=stepFor(i.sym,i.price),bull=i.dir==='bull',base=bull?Math.floor(i.price/st)*st+st:Math.ceil(i.price/st)*st-st,ks=[];for(let j=0;j<6;j++)ks.push(+(base+(bull?1:-1)*j*st).toFixed(2));
       const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:pick.exp,type:bull?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
       const insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(x=>x.state==='active'&&x.tradability==='tradable');
       if(!insts.length)throw new Error('no contracts found near '+f2(i.price));
       let q=await quoteRows(insts);
-      if(swCap(i.sym)&&!swPick(q.rows,i.sym)){const ks2=[];for(let j=6;j<14;j++)ks2.push(+(base+(bull?1:-1)*j*st).toFixed(2));
+      if(swCap(i.sym)&&!swPick(q.rows,i.sym,i.dir)){const ks2=[];for(let j=6;j<14;j++)ks2.push(+(base+(bull?1:-1)*j*st).toFixed(2));
         const rs2=await Promise.all(ks2.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:pick.exp,type:bull?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
         const more=rs2.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(x=>x.state==='active'&&x.tradability==='tradable');
         if(more.length){const q2=await quoteRows(more);q={rows:q.rows.concat(q2.rows),asof:q2.asof||q.asof}}}
