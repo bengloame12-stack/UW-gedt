@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My portfolio · Dany's Trading Desk v4.2</title>
+<meta name="claude:search" content="Personal portfolio page of the v4.2 options trading desk: Robinhood option trades entry to exit, open positions, stocks, and the Engine 1 accounts. Read only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: a live trading board in the same toy-box family as the Market Desk and Flow Desk pages.
+   IDEA: the morning report, running all day: prices, the 5-min checklist, levels, tide and flow refresh on their own.
+   COLOUR and TYPE: cream paper, ink outlines, lime = calls/up, coral = puts/down, sun = windows, sky = VWAP; Fredoka, Nunito, DM Mono.
+   LAYOUT: status bar, tape, chart + read/checklist, levels/tide/movers, flow feed; stacks below 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#FFF4E0,#1C1830);--paper:light-dark(#FFFDF7,#262040);--ink:light-dark(#2A2148,#F6EFFF);--soft:light-dark(#6A6188,#B3A9D1);--line:light-dark(#EADFC8,#3A3358);--lime:light-dark(#6CC24A,#8FDB63);--coral:light-dark(#F2594B,#FF7A6B);--sun:light-dark(#FFC23C,#FFCF5C);--sky:light-dark(#2E9BD6,#6CC6F2);--up:light-dark(#3D9E2E,#8FDB63);--down:light-dark(#D9412F,#FF7A6B);
+--fd:"Fredoka","Trebuchet MS",system-ui,sans-serif;--fb:"Nunito",system-ui,sans-serif;--fm:"DM Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--fb);overflow-x:clip;padding:16px max(14px,3vw) 48px}
+.wrap{max-width:1280px;margin:0 auto;display:grid;gap:18px}
+h1,h2{font-family:var(--fd);margin:0;line-height:1.1}
+h1{font-size:clamp(26px,4vw,38px)}h2{font-size:21px}
+.num{font-family:var(--fm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile{background:var(--paper);border:2.5px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);padding:16px 18px}
+.soft{color:var(--soft)}.small{font-size:13.5px}
+.up{color:var(--up)}.down{color:var(--down)}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.hd{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;min-height:40px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+.chip{font:600 14px var(--fd);padding:3px 12px;border-radius:999px;border:2px solid var(--ink);background:var(--paper);display:inline-block;white-space:nowrap}
+.chip.win{background:var(--sun);color:#2A2148}.chip.open{background:#CFF1BE;color:#2A2148}.chip.shut{background:var(--line)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--soft);border:2px solid var(--ink)}
+.live.on i{background:var(--lime);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+a.btn,button{font:600 14px var(--fd);min-height:40px;padding:6px 14px;border-radius:999px;border:2.5px solid var(--ink);background:var(--paper);color:var(--ink);box-shadow:0 3px 0 var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button:focus-visible,a.btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.next b{font:500 20px var(--fm)}
+/* tape */
+.tape{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.q{border:2.5px solid var(--ink);border-radius:16px;background:var(--paper);padding:8px 12px;box-shadow:0 4px 0 var(--ink);transition:background .6s}
+.q .s{font:700 16px var(--fd);display:flex;justify-content:space-between}.q .l{font:500 clamp(19px,2.4vw,25px) var(--fm)}.q .c{font:500 13.5px var(--fm)}
+.q.fu{background:color-mix(in srgb,var(--lime) 35%,var(--paper));transition:none}.q.fd{background:color-mix(in srgb,var(--coral) 30%,var(--paper));transition:none}
+.fresh{font-size:12.5px;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 14px}
+/* main */
+.main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.main>.tile{display:flex;flex-direction:column}.main>.tile .chart{flex:1}
+.side{display:flex;flex-direction:column;gap:18px}.side>.tile:last-child{flex:1}
+.chart{width:100%;height:auto;display:block;margin-top:8px}
+.chart text{font:11px var(--fm);fill:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;margin-top:4px}
+.legend i{display:inline-block;width:16px;height:4px;border-radius:2px;vertical-align:3px;margin-right:5px}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:4px}.big b{font:500 34px var(--fm)}
+.seg{display:flex;gap:6px}
+/* checklist */
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sc{border:2.5px solid var(--ink);border-radius:14px;padding:8px 12px}
+.sc.c{background:color-mix(in srgb,var(--lime) 18%,var(--paper))}.sc.p{background:color-mix(in srgb,var(--coral) 15%,var(--paper))}
+.sc b{font:700 26px var(--fd)}.sc .ok{font:800 12px var(--fb);letter-spacing:.3px;padding:2px 8px;border-radius:8px;border:2px solid var(--ink);margin-left:6px;vertical-align:5px}
+.sc .ok.y{background:var(--lime);color:#17310E}.sc .ok.n{background:var(--line);color:var(--ink)}
+.ck{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.ck li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.pill{font:800 11px var(--fb);padding:1px 7px;border-radius:7px;border:2px solid var(--ink);white-space:nowrap}
+.pill.c{background:#CFF1BE;color:#17310E}.pill.p{background:#FFD0CA;color:#5A1A12}.pill.x{background:transparent;color:var(--soft);border-color:var(--line)}
+/* read */
+.read{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px;font-size:15px}
+.read li{padding-left:14px;border-left:4px solid var(--sun)}
+.read.wait{color:var(--soft)}
+.exhead{margin:10px 0 0;font:600 18px/1.3 var(--fd);padding:8px 12px;border-radius:12px;border:2px solid var(--ink)}
+.exhead.bull{background:#CFF1BE;color:#17310E}.exhead.bear{background:#FFD0CA;color:#5A1A12}.exhead.mixed{background:#FFE9A8;color:#3A2A00}
+#explain{margin:0;display:block;columns:2;column-gap:26px}#explain li{border-left-color:var(--sky);break-inside:avoid;margin-bottom:10px}
+.exwrap{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:22px;margin-top:12px;align-items:start}.exwrap .exhead{margin:0;font-size:22px}
+/* row 3 */
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.lv{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.lv li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;font-size:14px;padding:4px 8px;border-radius:10px}
+.lv li.now{background:var(--ink);color:var(--paper);font-weight:800}
+.lv .d{font:12.5px var(--fm);color:var(--soft);min-width:58px;text-align:right}.lv li.now .d{color:var(--paper)}
+.mv{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.mv li{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 64px;gap:8px;align-items:center;font-size:14px}
+.mv .tk{font:700 15px var(--fd)}.mv .bx{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.mv .bx i{position:absolute;top:0;bottom:0}
+.tidev{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tidev div{border:2px solid var(--line);border-radius:12px;padding:6px 10px}.tidev b{display:block;font:500 20px var(--fm)}
+/* flow */
+.flow{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+.flow th{text-align:left;font-size:12px;color:var(--soft);padding:5px 8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+.flow td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}.flow td.r{text-align:right}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);vertical-align:-1px;margin-right:6px}.dot.bull{background:var(--lime)}.dot.bear{background:var(--coral)}.dot.neutral{background:var(--sun)}
+.act{display:inline-block;font:700 12.5px var(--fd);padding:1px 9px;border-radius:999px;border:2px solid var(--ink);margin-bottom:3px;white-space:nowrap}.act.bull{background:#CFF1BE;color:#17310E}.act.bear{background:#FFD0CA;color:#5A1A12}.act.neutral{background:#FFE9A8;color:#3A2A00}
+.tag{font:800 10.5px var(--fb);padding:1px 6px;border-radius:6px;border:1.5px solid var(--soft);color:var(--soft);margin-left:4px;white-space:nowrap}
+.scroll{overflow-x:auto;max-height:520px;overflow-y:auto}
+.empty{padding:16px;text-align:center;color:var(--soft);border:2px dashed var(--line);border-radius:14px;margin-top:10px}
+.banner{padding:10px 14px;border:2px dashed var(--sky);border-radius:14px;font-size:14.5px}
+.foot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:13.5px}
+.foot div{border:2px dashed var(--line);border-radius:14px;padding:8px 12px}.foot b{font-family:var(--fd);font-weight:600;display:block}
+@media(max-width:1000px){.exwrap{grid-template-columns:1fr}.main{grid-template-columns:1fr}.row3{grid-template-columns:1fr 1fr}.tape{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){#explain{columns:1}.row3,.foot{grid-template-columns:1fr}.tape{grid-template-columns:repeat(2,minmax(0,1fr))}.big b{font-size:28px}
+.stack thead{display:none}.stack tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:0}.stack td.w{grid-column:2/-1}}
+@media(prefers-reduced-motion:reduce){.live.on i{animation:none}.q{transition:none}}
+/* v3 additions */
+h3{font:600 17px var(--fd);margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.symbar{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 6px;scrollbar-width:thin}
+.symbar button{min-height:34px;padding:3px 11px;font-size:13px;box-shadow:0 2px 0 var(--ink);flex:none}
+.symbar .sep{flex:none;width:2px;background:var(--line);margin:4px 4px}
+.symbar .pc{font:500 11.5px var(--fm);margin-left:2px}
+.sigs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.sigs li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:10px;border:2px solid var(--line)}
+.sigs li.c{border-color:color-mix(in srgb,var(--lime) 70%,var(--line))}.sigs li.p{border-color:color-mix(in srgb,var(--coral) 70%,var(--line))}
+.sigs .tm{font:500 13px var(--fm);color:var(--soft)}
+.rd3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:12px}
+.rd3>div{border-left:4px solid var(--sun);padding-left:12px}
+.rd3 .read{margin-top:4px}.rd3 .read li{border-left:0;padding-left:0}
+.wl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px;max-height:430px;overflow-y:auto}
+.wl button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:54px minmax(0,1fr) 72px 62px;gap:8px;align-items:center;font-size:14px;padding:4px 6px;border-radius:9px}
+.wl button:hover,.wl button:focus-visible{background:var(--line)}.wl button[aria-current=true]{background:var(--ink);color:var(--paper)}
+.wl .tk{font:700 14.5px var(--fd);display:flex;gap:3px;align-items:center}.wl .bx{height:9px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}.wl .bx i{position:absolute;top:0;bottom:0}
+.mini{font:800 9.5px var(--fb);padding:0 4px;border-radius:5px;border:1.5px solid var(--ink)}.mini.c{background:#CFF1BE;color:#17310E}.mini.p{background:#FFD0CA;color:#5A1A12}.mini.w{background:var(--sun);color:#3A2A00}
+select{font:600 13px var(--fd);min-height:34px;padding:3px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);max-width:160px}
+.sw2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;margin-top:12px}
+.cards{display:grid;gap:10px;margin-top:6px}
+.card{border:2px solid var(--ink);border-radius:14px;padding:9px 12px;background:var(--paper)}
+.card.bull{background:color-mix(in srgb,var(--lime) 13%,var(--paper))}.card.bear{background:color-mix(in srgb,var(--coral) 12%,var(--paper))}.card.warn{background:color-mix(in srgb,var(--sun) 22%,var(--paper))}
+.card .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}.card .t b{font:700 16px var(--fd)}
+.card .lv3{display:flex;flex-wrap:wrap;gap:4px 14px;font:500 12.5px var(--fm);margin-top:4px}
+.card ul{margin:4px 0 0;padding-left:18px;font-size:13.5px}.card .cl{font-size:13.5px;margin-top:4px;font-style:italic}
+@media(max-width:1000px){.rd3,.sw2{grid-template-columns:1fr}}
+
+.sigmore{width:100%;justify-content:center;margin-top:8px;min-height:34px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+
+.v2{font:700 13px var(--fd);vertical-align:middle;background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:1px 8px}
+.optop{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.seg{display:inline-flex;gap:0}.seg button{min-height:34px;font-size:13px;border-radius:0;box-shadow:0 2px 0 var(--ink)}.seg button:first-child{border-radius:999px 0 0 999px}.seg button:last-child{border-radius:0 999px 999px 0;margin-left:-2.5px}
+#opgo{min-height:34px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+.opplan{margin:8px 0;line-height:1.45}
+.obest{border:2px solid var(--line);border-radius:10px;padding:7px 9px;font-size:14px;line-height:1.4}.obest.ok{border-color:var(--lime);background:color-mix(in srgb,var(--lime) 18%,transparent)}.obest.no{border-color:color-mix(in srgb,var(--coral) 70%,var(--line))}
+.optwrap{overflow-x:auto;margin-top:8px}
+.optbl,.shtbl{width:100%;border-collapse:collapse;font-size:13px}.optbl th,.shtbl th{font:500 11px var(--fm);text-transform:uppercase;letter-spacing:.04em;color:var(--soft);text-align:right;padding:4px 6px;border-bottom:2px solid var(--line)}.optbl th:first-child,.shtbl th:first-child{text-align:left}
+.optbl td,.shtbl td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.optbl td:first-child,.shtbl td:first-child{text-align:left}
+.optbl td.bad{color:var(--coral);font-weight:600}.optbl tr.best td{background:color-mix(in srgb,var(--lime) 18%,transparent)}
+.gp{font:600 12px var(--fm);border-radius:999px;padding:1px 7px;border:2px solid var(--line)}.gp.g4{border-color:var(--lime);background:color-mix(in srgb,var(--lime) 35%,transparent)}.gp.g3{border-color:var(--sun)}
+.oline{display:block;margin-top:4px;font-size:13px}.oline.ok{color:inherit;font-weight:600}.oline.no{color:var(--soft)}
+.fuelln{font-size:13px;margin:4px 0 2px;line-height:1.4}
+.shorts{margin-top:12px}.hd2{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:4px}
+.shtbl td.hot{font-weight:700;color:var(--coral)}
+.fuel{font:600 12px var(--fm);border-radius:999px;padding:1px 8px;border:2px solid var(--line)}.fuel.f2{border-color:var(--sun);background:color-mix(in srgb,var(--sun) 30%,transparent)}.fuel.f3,.fuel.f4{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 25%,transparent)}
+
+:root{--res:light-dark(#7B3FE4,#B892FF);--sup:light-dark(#00897B,#4DD0C1)}
+.main{align-items:start}.main>.tile .chart{flex:none}
+@media(min-width:901px){.main>section.tile{position:sticky;top:12px}}
+
+.fsum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-top:8px}.fsum:empty{display:none}
+.bb{display:flex;align-items:center;gap:10px;flex:1;min-width:260px}.bb .bar{flex:1;height:10px;border-radius:999px;background:var(--coral);overflow:hidden;border:2px solid var(--ink)}.bb .bar i{display:block;height:100%;background:var(--lime)}
+
+.swc{margin-top:8px;border-top:2px dashed var(--line);padding-top:8px}.swc.wait{border-top-style:dotted}
+.swh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;font-size:14px}
+.swg{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 10px;margin:6px 0;font-size:13px;line-height:1.4}.swg dt{font-weight:700;color:var(--soft)}.swg dd{margin:0}
+.swg dt.tp{color:var(--up)}.swg dt.sl{color:var(--down)}
+.seg button{white-space:nowrap}
+@media(max-width:700px){.hd .seg{flex-wrap:wrap;gap:6px;width:100%}.hd .seg button{border-radius:999px!important;margin-left:0!important;flex:none}}
+
+.fbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:700px){.fbar{width:100%;justify-content:flex-start}}
+/* v3: trade-or-wait banner + focus mode */
+.go{padding:14px 18px;border-width:3px}
+.go.gc{background:light-dark(#E4F8D8,#243A22)}.go.gp{background:light-dark(#FFE3DF,#3E2228)}.go.gw{background:var(--paper)}
+.gotop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.gohead{font:700 clamp(26px,4.4vw,40px)/1.1 var(--fd);margin-top:2px;overflow-wrap:anywhere}
+.go.gc .gohead{color:var(--up)}.go.gp .gohead{color:var(--down)}.go.gw .gohead{color:var(--ink)}
+.gosub{margin:8px 0 10px;font-size:16px;font-weight:600}
+.gochips{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.gochips li{font:700 13px var(--fb);padding:3px 10px;border-radius:999px;border:2px solid var(--ink)}
+.gochips li.y{background:#CFF1BE;color:#17310E}.gochips li.n{background:#FFD0CA;color:#5A1A12}.gochips li.s{background:light-dark(#FFE9B8,#4A3E1E);color:var(--ink)}.gochips li.u{background:transparent;color:var(--soft);border-color:var(--line)}
+.gomini{display:flex;gap:6px;flex-wrap:wrap}
+.gomini button{min-height:34px;padding:3px 12px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+.gomini button.ready{background:var(--sun);color:#2A2148}
+.ftabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ftabs button{min-height:36px;font-size:13.5px}
+body.focus [data-grp]:not(.on){display:none!important}
+.exblk{margin-top:14px;padding-top:10px;border-top:2px solid var(--line)}
+.exin{display:flex;justify-content:space-between;align-items:center;gap:8px}.exin h3{margin:0;font:600 17px var(--fd)}
+#focusbtn{min-height:36px}
+.gomini{align-items:center}
+#bell{min-height:34px;padding:3px 12px;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+#bell[aria-pressed=false]{background:var(--paper);color:var(--soft)}
+.gotrade{margin:0 0 10px;padding:8px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);font-size:14.5px}
+.gotrade button{min-height:30px;padding:2px 10px;font-size:12.5px;margin-left:6px;box-shadow:none}
+.guard{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;font-size:14px;padding:6px 0 8px;border-top:2px solid var(--line);margin-bottom:4px}
+.guard .over{color:var(--down);font-weight:800}.guard .near{color:light-dark(#9A6A00,var(--sun));font-weight:800}
+.guard select{font:inherit;font-size:13px;padding:2px 6px;border-radius:8px;border:2px solid var(--ink);background:var(--paper);color:var(--ink)}
+.score{text-align:center;margin:0;font-size:14px}
+@keyframes gopulse{0%{box-shadow:0 5px 0 var(--ink),0 0 0 0 var(--sun)}100%{box-shadow:0 5px 0 var(--ink),0 0 0 14px transparent}}
+.go.flash{animation:gopulse 1s ease-out 3}
+@media(prefers-reduced-motion:reduce){.go.flash{animation:none}}
+.guard select{min-width:max-content}
+.opsec{margin-top:12px;padding-top:8px;border-top:2px solid var(--line)}
+.opsec h3{margin:0 0 6px}
+.opdet summary{cursor:pointer;font:600 13.5px var(--fd);margin-top:8px;min-height:32px;display:flex;align-items:center}
+.opdet summary{list-style:none}.opdet summary::-webkit-details-marker{display:none}.opdet summary::before{content:'▸';margin-right:6px}.opdet[open] summary::before{content:'▾'}
+.econ{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;padding:8px 12px;border:2.5px solid var(--ink);border-radius:12px;font-size:14.5px}
+.econ.heavy{background:light-dark(#FFD9A8,#4A2E12)}.econ.caution{background:light-dark(#FFF0C2,#3E3618)}.econ.lite{border-style:dashed;border-color:var(--line);font-size:14px}
+.econ .eic{font-size:22px;line-height:1}
+.gochips li.w{background:light-dark(#FFD9A8,#4A2E12);color:var(--ink)}
+.alink{min-height:36px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+
+/* focus: chart + flow, short contract check */
+body.focus .optile #opplan,body.focus .optile .opdet,body.focus .optile .opgates,body.focus .optile .obest .small{display:none}
+body.focus .optile .opsec h3{font-size:15px}
+body.focus .optile .obest{padding:6px 10px}
+.opshort{display:none}body.focus .opshort{display:block}
+
+/* profit stop: one line on top of the banner */
+.protline{font-size:13px;font-weight:600;margin:-4px 0 8px;padding:3px 10px;border:2px solid var(--line);border-radius:999px;display:inline-block}
+.protline.hit{border-color:var(--ink);background:#FFD0CA;color:#5A1A12}
+
+/* the grade-pill .gp rule also hit the PUTS banner (class go gp): undo it there */
+.tile.go.gp{font:inherit;border-radius:20px;padding:14px 18px;border:3px solid var(--ink)}
+
+.goheld{margin:0 0 10px;padding:8px 12px;border:2px dashed var(--ink);border-radius:12px;background:color-mix(in srgb,var(--paper) 88%,transparent);font-size:14px;width:fit-content;max-width:100%}
+.goheld .ghd{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}.goheld .ghd a{font-weight:700;color:var(--ink);margin-left:auto}
+.goheld ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.goheld .allim{font:700 11.5px var(--fb);padding:1px 8px;border-radius:999px;border:2px dashed var(--ink);background:light-dark(#FFE9B8,#4A3E1E);color:var(--ink);white-space:nowrap}
+.goheld{margin:0 auto 12px;background:var(--paper)}
+/* v4 portfolio */
+.port h3{font:600 16px var(--fd);margin:16px 0 4px}
+.pfconnect{margin:10px 0 4px}
+.pfstep{border:2px dashed var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.pfstep ol{margin:0;padding-left:20px;display:grid;gap:3px}
+.pfpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pfgo{background:var(--lime);color:#2A2148;font-weight:700}
+.chip.pfon{background:#CFF1BE;color:#2A2148;font-size:13px}
+.pfsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}
+.pft{border:2px solid var(--line);border-radius:14px;padding:8px 12px}
+.pfv{font-size:21px;font-weight:600;margin:2px 0}
+.pftab{width:100%;border-collapse:collapse}
+.pftab td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.pftab td.r{text-align:right}
+.pfdl{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.pfd{border:2px solid var(--line);border-radius:12px;padding:6px 10px;display:grid}
+.pferr{color:var(--down)}
+.pffoot{margin:12px 0 0}
+@media(max-width:700px){.pftab tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)}.pftab td{border:0;padding:0}.pftab td.r{text-align:left}}
+.pfwrap{overflow-x:auto}
+@media(max-width:700px){.pfv{font-size:17px;white-space:normal}.pfsum{grid-template-columns:1fr 1fr}}
+/* v4.2 Engine 1 accounts */
+.eng{margin-top:18px;padding-top:12px;border-top:2px solid var(--line)}
+.engh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}.engh h3{margin:0}
+.engsrc{margin:4px 0 0}.engsrc a{color:inherit}
+.engacct{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.engtab th{font:600 12.5px var(--fb);color:var(--soft);text-align:left;padding:4px 8px;border-bottom:2px solid var(--line)}.engtab th.r,.engtab td.r{text-align:right}
+.engpri{margin:6px 0 0}
+@media(max-width:700px){.engtab thead{display:none}.engtab tr{grid-template-columns:1fr 1fr}.engtab td{white-space:normal}.engtab td.r{text-align:left}.engtab td[data-l]::before{content:attr(data-l) ' ';font:600 12px var(--fb);color:var(--soft)}.engtab td:first-child{grid-column:1/-1}}
+</style></head><body>
+<div class="wrap">
+<header class="top">
+  <div><h1>💼 My portfolio <span class="v2">v4.2</span></h1><div class="soft small">Your Robinhood option trades entry → exit, open positions and stocks, plus Engine 1 Accounts 1 &amp; 2. Read only. Times in PT.</div></div>
+  <div class="bar"><a class="btn" href="index.html">← Back to the desk</a><a class="btn" href="alerts.html">Alert log</a></div>
+</header>
+<select id="acct" hidden aria-hidden="true"></select>
+<section class="tile port" id="port" aria-labelledby="pfh">
+  <div class="hd"><h2 id="pfh">💼 My portfolio</h2>
+    <div class="seg" role="group" aria-label="Time range"><button type="button" data-pf="day" aria-pressed="true">Today</button><button type="button" data-pf="week" aria-pressed="false">This week</button><button type="button" data-pf="month" aria-pressed="false">This month</button></div></div>
+  <div class="pfconnect" id="pfconnect"></div>
+  <div id="pfbody" hidden>
+    <div class="pfsum" id="pfsum"></div>
+    <h3>Open positions</h3>
+    <div class="pfwrap"><table class="pftab"><tbody id="pfopen"></tbody></table></div>
+    <h3>Closed trades · entry → exit</h3>
+    <div class="pfwrap"><table class="pftab"><tbody id="pftrades"></tbody></table></div>
+    <div id="pfdays" hidden></div>
+    <div id="pfstocks" hidden></div>
+    <p class="small soft" id="pfnote"></p>
+  </div>
+  <div class="eng" id="eng"></div>
+  <p class="small soft pffoot">Read-only: never places, changes or cancels orders. Entry and exit come from your filled orders (first in, first out); P&amp;L excludes fees. Today / week / month apply to the Robinhood account above. Times in PT.</p>
+</section>
+<p class="small soft" style="text-align:center;margin:0">Analysis only. This page never places or changes orders.</p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f2=v=>Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sg=(v,d=2)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+const FMT=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour12:false,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function pt(d){const o={};FMT.formatToParts(d||new Date()).forEach(x=>o[x.type]=x.value);const h=+o.hour%24;return{wd:o.weekday,ymd:o.year+'-'+o.month+'-'+o.day,min:h*60+ +o.minute,sec:+o.second}}
+const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),mm=m%60;return (h%12||12)+':'+String(mm).padStart(2,'0')+(h<12?' AM':' PM')};
+const tPT=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit',second:'2-digit'}).format(d);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const usd0=v=>(v<0?'−':v>0?'+':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US');
+function weekStart(){const n=pt(),d=new Date(n.ymd+'T12:00:00Z'),w=d.getUTCDay();d.setUTCDate(d.getUTCDate()-((w+6)%7));return d.toISOString().slice(0,10)}
+let MCP=null,PAY=null;
+/* ---------- v4.2: personal portfolio. Your Robinhood accounts; reads only, never places orders ---------- */
+const PORT={acct:LS.get('tdesk.port.v42',null),span:LS.get('tdesk.pspan.v42','day'),busy:false,err:null,asof:null,trips:[],open:[],stocks:[],marks:{},sq:{},t0:Date.now(),timer:0,accts:null,aerr:null};
+const pmask=a=>'••'+String(a||'').slice(-4);
+const usd2=v=>(v<0?'−':v>0?'+':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pcls=v=>v>0?'up':v<0?'down':'';
+const pdate=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric',day:'numeric'}).format(d);
+const ptime=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'}).format(d);
+const pheld=ms=>{const m=Math.round(ms/60000);return m<60?m+'m':m<1440?Math.floor(m/60)+'h '+(m%60)+'m':Math.round(m/1440)+'d'};
+const pcon=f=>esc(f.sym)+' '+esc(+f.exp.slice(5,7)+'/'+ +f.exp.slice(8,10))+' '+esc(String(+f.strike))+(f.type==='call'?'C':'P');
+/* PT midnight of a PT calendar day, as a Date */
+function ptMidnight(ymd){const g=new Date(ymd+'T08:00:00Z'),p=pt(g);return new Date(g.getTime()-(p.min*60+p.sec)*1000)}
+function spanStart(s){const n=pt();if(s==='day')return ptMidnight(n.ymd);if(s==='week')return ptMidnight(weekStart());return ptMidnight(n.ymd.slice(0,8)+'01')}
+
+/* pair opening and closing fills per contract, first in first out */
+function pairFills(orders){const fills=[];
+  orders.forEach(o=>(o.legs||[]).forEach(l=>(l.executions||[]).forEach(x=>{const q=+x.quantity||0,px=+x.price;if(!q||!isFinite(px))return;
+    fills.push({oid:l.option_id,sym:o.chain_symbol||'?',exp:l.expiration_date||'',strike:l.strike_price,type:l.option_type,side:l.side,eff:l.position_effect,px,q,t:new Date(x.timestamp),mult:+o.trade_value_multiplier||100})})));
+  fills.sort((a,b)=>a.t-b.t);const lots={},trips=[];
+  fills.forEach(f=>{const L=lots[f.oid]||(lots[f.oid]=[]);
+    if(f.eff==='open'){L.push({px:f.px,q:f.q,t:f.t,dir:f.side==='buy'?1:-1,f});return}
+    let q=f.q,cost=0,got=0,t0=null,dir=f.side==='sell'?1:-1;
+    while(q>1e-9&&L.length){const lot=L[0],k=Math.min(q,lot.q);cost+=lot.px*k;got+=k;t0=t0||lot.t;dir=lot.dir;lot.q-=k;q-=k;if(lot.q<=1e-9)L.shift()}
+    if(got)trips.push({f,q:got,entry:cost/got,exit:f.px,t0,t1:f.t,dir,pnl:(f.px-cost/got)*got*f.mult*dir});
+    if(q>1e-9)trips.push({f,q,entry:null,exit:f.px,t0:null,t1:f.t,dir,pnl:null})});
+  const today=pt().ymd,open=[];
+  Object.values(lots).forEach(L=>L.forEach(l=>{if(l.q<=1e-9)return;
+    if(l.f.exp&&l.f.exp<today)trips.push({f:l.f,q:l.q,entry:l.px,exit:0,t0:l.t,t1:new Date(l.f.exp+'T21:00:00Z'),dir:l.dir,pnl:-l.px*l.q*l.f.mult*l.dir,expired:true});
+    else open.push(l)}));
+  trips.sort((a,b)=>b.t1-a.t1);return{trips,open}}
+
+async function pCall(tool,args){return PAY(await MCP.callTool('Robinhood',tool,args))}
+async function portLoad(){if(!MCP||!PORT.acct||PORT.busy)return;PORT.busy=true;drawPort();
+  try{const from=new Date(spanStart(PORT.span).getTime()-5*864e5).toISOString(),orders=[];let cur,pages=0;
+    do{const a={account_number:PORT.acct,state:'filled',created_at_gte:from};if(cur)a.cursor=cur;
+      const p=await pCall('get_option_orders',a),d=(p&&p.data)||{};(d.orders||[]).forEach(o=>orders.push(o));cur=d.next||(p&&p.next)||'';pages++}while(cur&&pages<15);
+    const r=pairFills(orders);PORT.trips=r.trips;PORT.open=r.open;PORT.more=!!cur;
+    const ids=[...new Set(r.open.map(l=>l.f.oid))];PORT.marks={};
+    if(ids.length){try{const q=await pCall('get_option_quotes',{instrument_ids:ids});((q&&q.data&&q.data.results)||[]).forEach(x=>{const z=x.quote||x,mk=+z.mark_price;if(z.instrument_id&&isFinite(mk))PORT.marks[z.instrument_id]=mk})}catch(e){}}
+    try{const s=await pCall('get_equity_positions',{account_number:PORT.acct}),pos=((s&&s.data&&s.data.positions)||[]).filter(x=>+x.quantity);PORT.stocks=pos;
+      if(pos.length){const q=await pCall('get_equity_quotes',{symbols:pos.map(x=>x.symbol)});((q&&q.data&&q.data.results)||[]).forEach(x=>{const z=x.quote||{};if(z.last_trade_price)PORT.sq[x.symbol]={last:+z.last_trade_price,prev:+(z.adjusted_previous_close||z.previous_close)||null}})}}catch(e){}
+    PORT.err=null;PORT.asof=new Date()}
+  catch(e){PORT.err=(e&&(e.code||e.message))||'error'}
+  PORT.busy=false;drawPort()}
+
+
+/* personal desk: always on, account picked from the dropdown (default = Robinhood's default account) */
+async function portAccts(){if(PORT.accts||!MCP)return;PORT.accts=[];
+  try{const p=await pCall('get_accounts',{}),list=((p&&p.data&&p.data.accounts)||[]).filter(a=>a.state==='active'&&!a.deactivated);if(!list.length)throw new Error('no accounts');
+    PORT.accts=list;if(!list.some(a=>a.account_number===PORT.acct)){const d=list.find(a=>a.is_default)||list[0];PORT.acct=d.account_number}
+    PORT.aerr=null;drawPort();portLoad()}
+  catch(e){PORT.accts=null;PORT.aerr=(e&&(e.code||e.message))||'error';drawPort()}}
+const aName=a=>a.nickname||(a.brokerage_account_type==='ira_roth'?'Roth IRA':a.type==='margin'?'margin':a.brokerage_account_type||a.type);
+function portPick(a){PORT.acct=a;LS.set('tdesk.port.v42',a);PORT.trips=[];PORT.open=[];PORT.stocks=[];PORT.asof=null;PORT.err=null;
+  const s=$('acct');if(s&&[...s.options].some(o=>o.value===a)&&s.value!==a){s.value=a;s.dispatchEvent(new Event('change'))}
+  drawPort();portLoad()}
+function drawConnect(){const el=$('pfconnect');
+  if(!MCP){el.innerHTML='<div class="soft small">'+(Date.now()-PORT.t0>15000?'Open this board in Claude to load your Robinhood accounts.':'Loading your Robinhood accounts…')+'</div>';return}
+  if(PORT.aerr){el.innerHTML='<div class="pferr small">Couldn\'t load your Robinhood accounts ('+esc(PORT.aerr)+'). Retrying…</div>';return}
+  if(!PORT.accts||!PORT.accts.length){el.innerHTML='<div class="soft small">Loading your Robinhood accounts…</div>';return}
+  let s=$('pfacct');
+  if(!s||s.options.length!==PORT.accts.length){el.innerHTML='<label class="small"><span class="soft">Robinhood account </span><select id="pfacct"></select></label> <span id="pfstat" class="soft small"></span> <button type="button" id="pfref">Refresh</button>';
+    s=$('pfacct');s.innerHTML=PORT.accts.map(a=>'<option value="'+esc(a.account_number)+'">'+esc(aName(a))+' '+pmask(a.account_number)+'</option>').join('');
+    s.onchange=()=>portPick(s.value);$('pfref').onclick=()=>{portLoad();engLoad(true)}}
+  if(s.value!==PORT.acct)s.value=PORT.acct;
+  $('pfstat').textContent=(PORT.asof?'· updated '+ptime(PORT.asof):'')+(PORT.busy?' · loading…':'')}
+function drawPort(){if(!$('port'))return;drawConnect();const body=$('pfbody'),on=!!(PORT.acct&&MCP&&PORT.accts&&PORT.accts.length);body.hidden=!on;
+  document.querySelectorAll('[data-pf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pf===PORT.span));if(!on)return;
+  if(PORT.err){$('pfsum').innerHTML='<div class="pferr small">Robinhood didn\'t answer ('+esc(PORT.err)+'). It will try again in a minute.</div>';return}
+  if(!PORT.asof){$('pfsum').innerHTML='<div class="soft small">Loading your trades…</div>';$('pfopen').innerHTML='';$('pftrades').innerHTML='';$('pfdays').innerHTML='';$('pfstocks').innerHTML='';return}
+  const st=spanStart(PORT.span),T=PORT.trips.filter(t=>t.t1>=st),K=T.filter(t=>t.pnl!=null),W=K.filter(t=>t.pnl>0),Lo=K.filter(t=>t.pnl<0),sum=a=>a.reduce((s,t)=>s+t.pnl,0);
+  const tot=sum(K),wr=K.length?Math.round(W.length/K.length*100):null,aw=W.length?sum(W)/W.length:null,al=Lo.length?sum(Lo)/Lo.length:null;
+  const held=K.filter(t=>t.t0&&!t.expired),ah=held.length?held.reduce((s,t)=>s+(t.t1-t.t0),0)/held.length:null;
+  let up=0,upn=0;const openRows=PORT.open.map(l=>{const mk=PORT.marks[l.f.oid],u=mk!=null?(mk-l.px)*l.q*l.f.mult*l.dir:null;if(u!=null){up+=u;upn++}return{l,mk,u}});
+  const lbl={day:'today',week:'this week',month:'this month'}[PORT.span];
+  const tile=(k,v,c,s)=>'<div class="pft"><div class="small soft">'+k+'</div><div class="pfv num '+(c||'')+'">'+v+'</div>'+(s?'<div class="small soft">'+s+'</div>':'')+'</div>';
+  $('pfsum').innerHTML=tile('Realized '+lbl,K.length?usd0(tot):'$0',pcls(tot),K.length+' closed trade'+(K.length===1?'':'s'))+
+    tile('Win rate',wr==null?'—':wr+'%','',W.length+' won · '+Lo.length+' lost')+
+    tile('Average win / loss',(aw==null?'—':usd0(aw))+' / '+(al==null?'—':usd0(al)),'',aw!=null&&al?'reward-to-risk '+(aw/Math.abs(al)).toFixed(2):'')+
+    tile('Average hold',ah==null?'—':pheld(ah),'',K.length?'best '+usd0(Math.max(...K.map(t=>t.pnl)))+' · worst '+usd0(Math.min(...K.map(t=>t.pnl))):'')+
+    tile('Open now',PORT.open.length?usd0(up):'None',PORT.open.length?pcls(up):'',PORT.open.length?PORT.open.length+' position'+(PORT.open.length===1?'':'s')+(upn<PORT.open.length?' · some marks missing':''):'no open options');
+  $('pfopen').innerHTML=openRows.length?openRows.map(({l,mk,u})=>{const pc=mk!=null&&l.px?((mk-l.px)/l.px*100*l.dir):null;
+    return'<tr><td><b>'+pcon(l.f)+'</b>'+(l.dir<0?' <span class="soft small">short</span>':'')+'<div class="small soft">'+esc(String(+l.q))+' contract'+(l.q===1?'':'s')+'</div></td><td>Entry <b class="num">$'+f2(l.px)+'</b><div class="small soft">'+esc(pdate(l.t))+' '+esc(ptime(l.t))+'</div></td><td>Now <b class="num">'+(mk!=null?'$'+f2(mk):'—')+'</b><div class="small soft">held '+pheld(Date.now()-l.t)+'</div></td><td class="r"><b class="num '+pcls(u)+'">'+(u!=null?usd0(u):'—')+'</b><div class="small num '+pcls(u)+'">'+(pc!=null?sg(pc,1)+'%':'')+'</div></td></tr>'}).join(''):'<tr><td class="soft small" colspan="4">No open option positions.</td></tr>';
+  $('pftrades').innerHTML=T.length?T.map(t=>{const pc=t.entry?((t.exit-t.entry)/t.entry*100*t.dir):null,old=pt(t.t1).ymd!==pt().ymd;
+    return'<tr><td><b>'+pcon(t.f)+'</b>'+(t.dir<0?' <span class="soft small">short</span>':'')+'<div class="small soft">'+esc(String(+t.q))+' contract'+(t.q===1?'':'s')+(t.t0&&!t.expired?' · held '+pheld(t.t1-t.t0):'')+'</div></td>'+
+      '<td>Entry <b class="num">'+(t.entry!=null?'$'+f2(t.entry):'—')+'</b><div class="small soft">'+(t.t0?esc((old||pt(t.t0).ymd!==pt().ymd?pdate(t.t0)+' ':'')+ptime(t.t0)):'opened before this range')+'</div></td>'+
+      '<td>Exit <b class="num">'+(t.expired?'expired':'$'+f2(t.exit))+'</b><div class="small soft">'+(t.expired?'no closing fill: counted as worthless':esc((old?pdate(t.t1)+' ':'')+ptime(t.t1)))+'</div></td>'+
+      '<td class="r"><b class="num '+pcls(t.pnl)+'">'+(t.pnl!=null?usd0(t.pnl):'—')+'</b><div class="small num '+pcls(t.pnl)+'">'+(pc!=null?sg(pc,1)+'%':'')+'</div></td></tr>'}).join(''):'<tr><td class="soft small" colspan="4">No closed option trades '+lbl+'.</td></tr>';
+  const days={};K.forEach(t=>{const d=pt(t.t1).ymd;(days[d]||(days[d]={n:0,w:0,p:0})).n++;days[d].p+=t.pnl;if(t.pnl>0)days[d].w++});const dk=Object.keys(days).sort().reverse();
+  $('pfdays').hidden=PORT.span==='day'||!dk.length;
+  $('pfdays').innerHTML='<h3>By day</h3><div class="pfdl">'+dk.map(d=>'<div class="pfd"><span class="soft small">'+esc(new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'numeric',day:'numeric'}).format(new Date(d+'T12:00:00Z')))+'</span><b class="num '+pcls(days[d].p)+'">'+usd0(days[d].p)+'</b><span class="small soft">'+days[d].n+(days[d].n===1?' trade · ':' trades · ')+days[d].w+' won</span></div>').join('')+'</div>';
+  const S=PORT.stocks;$('pfstocks').hidden=!S.length;
+  $('pfstocks').innerHTML='<h3>Stocks</h3><table class="pftab"><tbody>'+S.map(x=>{const q=+x.quantity,c=+x.average_buy_price,z=PORT.sq[x.symbol],v=z?z.last:null,u=v!=null&&c?(v-c)*q:null;
+    return'<tr><td><b>'+esc(x.symbol)+'</b><div class="small soft">'+esc(String(+q.toFixed(4)))+' shares</div></td><td>Avg cost <b class="num">'+(c?'$'+f2(c):'—')+'</b></td><td>Now <b class="num">'+(v!=null?'$'+f2(v):'—')+'</b></td><td class="r"><b class="num '+pcls(u)+'">'+(u!=null?usd2(u):'—')+'</b><div class="small num '+pcls(u)+'">'+(u!=null&&c?sg((v-c)/c*100,1)+'%':'')+'</div></td></tr>'}).join('')+'</tbody></table>';
+  $('pfnote').textContent=PORT.more?'Showing the most recent orders only: there were too many to load at once.':''}
+
+
+document.querySelectorAll('[data-pf]').forEach(b=>b.addEventListener('click',()=>{PORT.span=b.dataset.pf;LS.set('tdesk.pspan.v42',PORT.span);drawPort();portLoad()}));
+$('acct').addEventListener('change',e=>{if(PORT.acct!==e.target.value&&PORT.accts&&PORT.accts.some(a=>a.account_number===e.target.value)){PORT.acct=e.target.value;LS.set('tdesk.port.v42',PORT.acct);PORT.asof=null;drawPort();portLoad()}});
+setInterval(()=>{if(!MCP){if(Date.now()-PORT.t0<20000)drawPort();return}
+  if(!PORT.accts&&!PORT.aerr)portAccts();else if(PORT.aerr&&Date.now()%30000<2000){PORT.aerr=null;portAccts()}
+  const s=$('acct');if(PORT.acct&&s&&s.value!==PORT.acct&&[...s.options].some(o=>o.value===PORT.acct)){s.value=PORT.acct;s.dispatchEvent(new Event('change'))}
+  if(PORT.acct&&PORT.accts&&!PORT.asof&&!PORT.busy&&!PORT.err)portLoad()},2000);
+setInterval(()=>{if(PORT.acct&&MCP&&document.visibilityState==='visible')portLoad()},60000);
+drawPort();
+/* ---------- v4.2: Engine 1 investing accounts 1 & 2 (not on the Robinhood connector) ----------
+   Shares and average cost come from the Engine1_Portfolio_v2 Google Sheet, read through the Google Drive connector;
+   prices come live from Robinhood quotes. Reads only. */
+const ENG_FILE='1l1NurrL9bMIkmL6mo3NOHBz_GFJA3Lz7J9qQkakXGOc',ENG_URL='https://docs.google.com/spreadsheets/d/'+ENG_FILE+'/edit';
+const ENG_SAVED={asof:'Dec 13, 2026',accts:[
+  {n:1,sub:'Individual Taxable · Mixed Dividend + Growth',rows:[['T',13.01,27.5],['META',0.402348,650],['GOOGL',0.666586,290],['MSFT',0.512586,430],['UPS',1.53,100],['RIVN',6.16,15],['UNH',0.23963,310],['NBIS',0.371721,105],['XOM',0.451404,116],['RVI',1,25]],
+   pri:[['XOM',60],['MSFT',55],['T',45],['UPS',35],['META',30],['GOOGL',25],['UNH',25]]},
+  {n:2,sub:'Individual Taxable · Dividend Oriented',rows:[['EPD',3.82,38],['ABBV',0.385729,210],['VIG',0.382729,224],['ARM',0.276256,160],['AMD',0.187231,253]],
+   pri:[['EPD',80],['ABBV',60],['VIG',35],['ARM',15],['AMD',10]]}]};
+const ENG={accts:ENG_SAVED.accts,src:'saved',asof:ENG_SAVED.asof,q:{},qasof:null,busy:false,err:null,read:false};
+
+function engParse(text){const out=[];if(typeof text!=='string')return out;
+  text.split(/^# /m).forEach(sec=>{const h=sec.split('\n')[0];const m=h.match(/Account\s*(\d)\s*$/);if(!m||/Monthly/i.test(h))return;
+    const lines=sec.split('\n').map(s=>s.trim()),rows=[],pri=[];let mode='',sub='';
+    lines.forEach(l=>{if(!sub&&/·/.test(l)&&!/^ACCOUNT\s*\d/i.test(l))sub=l.split('·').slice(0,2).map(s=>s.trim()).join(' · ');
+      if(/^TICKER,SHARES/i.test(l)){mode='h';return}if(/^RANK,TICKER/i.test(l)){mode='p';return}
+      if(/^TOTAL\b/i.test(l)||/^RULES/i.test(l)||/^KEY RULES/i.test(l)){mode='';return}
+      if(mode==='h'){const r=l.match(/^([A-Z][A-Z0-9.\-]{0,9}),([\d.]+),\$(\d{1,3}(?:,\d{3})*(?:\.\d+)?)/);if(r)rows.push([r[1],+r[2],+r[3].replace(/,/g,'')])}
+      if(mode==='p'){const r=l.match(/^\d+,([A-Z][A-Z0-9.\-]{0,9}),\$(\d+)/);if(r)pri.push([r[1],+r[2]])}});
+    if(rows.length)out.push({n:+m[1],sub,rows,pri})});
+  return out.filter(a=>a.n===1||a.n===2).sort((a,b)=>a.n-b.n)}
+function engSnip(o,d){if(d>4||o==null)return null;if(typeof o==='string'){if(/^\s*[\[{]/.test(o)){try{return engSnip(JSON.parse(o),d+1)}catch(e){}}return /#\s.*Account\s*\d/.test(o)?o:null}
+  if(typeof o!=='object')return null;if(typeof o.contentSnippet==='string')return o.contentSnippet;
+  for(const k in o){const r=engSnip(o[k],d+1);if(r)return r}return null}
+
+async function engLoad(force){if(!MCP||ENG.busy)return;ENG.busy=true;drawEng();
+  if(force||!ENG.read){try{const r=await MCP.callTool('Google Drive','get_file_metadata',{fileId:ENG_FILE,snippetVerbosity:'MAX_ALLOWED'}),p=PAY(r);
+      const a=engParse(engSnip(p,0)||engSnip(r,0));if(a.length===2){ENG.accts=a;ENG.src='live';ENG.asof=(p&&p.modifiedTime)?pdate(new Date(p.modifiedTime)):'now';ENG.err=null}
+      else ENG.err='the sheet didn\'t list the Account 1 and 2 holdings';}
+    catch(e){ENG.err='Google Drive didn\'t answer ('+((e&&(e.code||e.message))||'error')+')'}ENG.read=true}
+  try{const syms=[...new Set(ENG.accts.flatMap(a=>a.rows.map(r=>r[0])))],q=await pCall('get_equity_quotes',{symbols:syms});
+    ((q&&q.data&&q.data.results)||[]).forEach(x=>{const z=x.quote||{};if(z.last_trade_price)ENG.q[x.symbol]={last:+z.last_trade_price,prev:+(z.adjusted_previous_close||z.previous_close)||null}});ENG.qasof=new Date()}catch(e){}
+  ENG.busy=false;drawEng()}
+
+function engCalc(a){let v=0,c=0,d=0,miss=0;const rows=a.rows.map(([t,sh,ac])=>{const z=ENG.q[t],px=z?z.last:null,val=px!=null?px*sh:null,cost=ac*sh;
+    if(val!=null){v+=val;c+=cost;if(z.prev)d+=(px-z.prev)*sh}else miss++;return{t,sh,ac,px,val,cost,pl:val!=null?val-cost:null,dp:z&&z.prev?(px-z.prev)/z.prev*100:null}});
+  rows.forEach(r=>r.w=v&&r.val!=null?r.val/v*100:null);rows.sort((x,y)=>(y.val||0)-(x.val||0));return{rows,v,c,d,miss}}
+
+function drawEng(){const el=$('eng');if(!el)return;
+  const A=ENG.accts.map(a=>Object.assign({a},engCalc(a))),tv=A.reduce((s,x)=>s+x.v,0),tc=A.reduce((s,x)=>s+x.c,0),td=A.reduce((s,x)=>s+x.d,0),have=Object.keys(ENG.q).length>0;
+  const tile=(k,v,c,s)=>'<div class="pft"><div class="small soft">'+k+'</div><div class="pfv num '+(c||'')+'">'+v+'</div>'+(s?'<div class="small soft">'+s+'</div>':'')+'</div>';
+  const pc=(a,b)=>b?sg(a/b*100,1)+'%':'';
+  let h='<div class="engh"><h3>Engine 1 · Accounts 1 &amp; 2</h3><span class="small soft">Engine 1 wins: 75% → Account 1 · 25% → Account 2</span></div>'+
+    '<p class="small soft engsrc">Separate Robinhood login, not on the connector. Shares and average cost from your <a href="'+ENG_URL+'" target="_blank" rel="noopener">Engine1_Portfolio_v2 sheet</a> ('+
+    (ENG.src==='live'?'read live, last edited '+esc(ENG.asof):'saved copy from '+esc(ENG.asof)+(ENG.err?': '+esc(ENG.err):MCP?', reading the live sheet…':''))+'); prices live from Robinhood'+(ENG.qasof?' · '+esc(ptime(ENG.qasof)):'')+(ENG.busy?' · loading…':'')+'.</p>';
+  if(!have){el.innerHTML=h+'<div class="soft small">'+(MCP?'Loading prices…':'Open this board in Claude to price these holdings.')+'</div>';return}
+  h+='<div class="pfsum">'+A.map(x=>tile('Account '+x.a.n+' value','$'+f2(x.v),'',(x.c?'<span class="'+pcls(x.v-x.c)+'">'+usd2(x.v-x.c)+' ('+pc(x.v-x.c,x.c)+')</span> vs cost':'')+(x.miss?' · '+x.miss+' unpriced':''))).join('')+
+    tile('Both accounts','$'+f2(tv),'','<span class="'+pcls(tv-tc)+'">'+usd2(tv-tc)+' ('+pc(tv-tc,tc)+')</span> vs cost $'+f2(tc))+
+    tile('Today',usd2(td),pcls(td),pc(td,tv-td)+' since yesterday\'s close')+'</div>';
+  A.forEach(x=>{h+='<h3 class="engacct">Account '+x.a.n+' <span class="small soft">'+esc(x.a.sub||'')+'</span></h3><div class="pfwrap"><table class="pftab engtab"><thead><tr><th>Ticker</th><th class="r">Shares</th><th class="r">Avg cost</th><th class="r">Price</th><th class="r">Value</th><th class="r">Gain / loss</th><th class="r">Weight</th></tr></thead><tbody>'+
+    x.rows.map(r=>'<tr><td><b>'+esc(r.t)+'</b></td><td class="r num" data-l="Shares">'+esc(String(+r.sh.toFixed(4)))+'</td><td class="r num" data-l="Avg cost">$'+f2(r.ac)+'</td><td class="r num" data-l="Price">'+(r.px!=null?'$'+f2(r.px)+(r.dp!=null?' <span class="small '+pcls(r.dp)+'">'+sg(r.dp,1)+'%</span>':''):'—')+'</td><td class="r num" data-l="Value">'+(r.val!=null?'$'+f2(r.val):'—')+'</td><td class="r num '+pcls(r.pl)+'" data-l="Gain / loss">'+(r.pl!=null?usd2(r.pl)+' <span class="small">('+pc(r.pl,r.cost)+')</span>':'—')+'</td><td class="r num" data-l="Weight">'+(r.w!=null?r.w.toFixed(1)+'%':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+    if(x.a.pri&&x.a.pri.length)h+='<p class="small engpri"><b>Next money:</b> '+x.a.pri.map(p=>esc(p[0])+' $'+p[1]).join(' → ')+' <span class="soft">· $'+x.a.pri.reduce((s,p)=>s+p[1],0)+'/mo</span></p>'});
+  el.innerHTML=h}
+
+setInterval(()=>{if(MCP&&!ENG.read&&!ENG.busy)engLoad(false)},2000);
+setInterval(()=>{if(MCP&&document.visibilityState==='visible')engLoad(false)},60000);
+drawEng();
+
+/* connectors: your own Robinhood and Google Drive (reads only) */
+(async()=>{let mcp=null;try{mcp=await claude.use('mcp')}catch(e){}if(!mcp)return;
+  PAY=r=>{let p=r&&r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p};MCP=mcp;
+  try{drawPort()}catch(e){}})();
+}
+</script>
+</body></html>

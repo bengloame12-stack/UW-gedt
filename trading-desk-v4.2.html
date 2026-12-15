@@ -299,6 +299,16 @@ body.focus .optile .obest{padding:6px 10px}
 .go .protline{background:color-mix(in srgb,var(--gobg) 90%,transparent)}
 /* the grade-pill .gp rule also hit the PUTS banner (class go gp): undo it there */
 .tile.go.gp{font:inherit;border-radius:20px;padding:14px 18px;border:3px solid var(--ink)}
+
+/* Focus mode: market in brief */
+.qread{display:none}body.focus .qread{display:block;padding:12px 16px}
+.qread .qrt{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between}.qread h2{font:700 18px var(--fd);margin:0}
+.qread .qrg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.qread .qrc{border:2px solid var(--line);border-radius:12px;padding:8px 10px}
+.qread .qrh{font:700 16px var(--fd);margin-bottom:2px}.qread .qrh .num{font:500 14px var(--fm)}
+.qread .qrx{margin:8px 0 0}
+.linkbtn{all:unset;cursor:pointer;text-decoration:underline;font-weight:700;color:var(--ink)}.linkbtn:focus-visible{outline:2px solid var(--sky)}
+@media(max-width:760px){.qread .qrg{grid-template-columns:1fr}}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -331,6 +341,7 @@ body.focus .optile .obest{padding:6px 10px}
     <span class="chip shut" id="phase">—</span>
     <span class="next small">Next: <span id="nextwhat">—</span> <b id="cd" class="num"></b></span>
     <a class="btn alink" id="allink" href="alerts.html" target="_blank" rel="noopener">Alert log ↗</a>
+    <a class="btn alink" id="pflink" href="portfolio.html" target="_blank" rel="noopener">💼 My portfolio ↗</a>
     <button type="button" id="focusbtn" aria-pressed="true" title="Show only what you need to trade">Focus</button>
     <span class="live" id="live"><i></i><span id="livetxt">Snapshot</span></span>
   </div>
@@ -372,25 +383,10 @@ body.focus .optile .obest{padding:6px 10px}
   <div class="guard" id="guard"><span id="guardtxt">Daily max loss $275</span><label class="small" id="acctwrap" hidden><span class="soft">Account </span><select id="acct"></select></label></div>
   <div class="small soft" id="goasof"></div>
 </section>
-<nav class="ftabs" id="ftabs" aria-label="More panels" hidden><span class="small soft">More:</span><button type="button" data-tab="port" aria-pressed="false">💼 My portfolio</button><button type="button" data-tab="read" aria-pressed="false">Desk read</button><button type="button" data-tab="lvl" aria-pressed="false">Levels, tide &amp; watchlist</button><button type="button" data-tab="chk" aria-pressed="false">Checklist &amp; setups</button><button type="button" data-tab="swing" aria-pressed="false">Swing &amp; squeeze</button></nav>
+<section class="tile qread" id="qread" aria-label="QQQ, SPY and SPX in brief"></section>
+<nav class="ftabs" id="ftabs" aria-label="More panels" hidden><span class="small soft">More:</span><button type="button" data-tab="read" aria-pressed="false">Desk read</button><button type="button" data-tab="lvl" aria-pressed="false">Levels, tide &amp; watchlist</button><button type="button" data-tab="chk" aria-pressed="false">Checklist &amp; setups</button><button type="button" data-tab="swing" aria-pressed="false">Swing &amp; squeeze</button></nav>
 
-<section class="tile port" id="port" aria-labelledby="pfh" data-grp="port">
-  <div class="hd"><h2 id="pfh">💼 My portfolio</h2>
-    <div class="seg" role="group" aria-label="Time range"><button type="button" data-pf="day" aria-pressed="true">Today</button><button type="button" data-pf="week" aria-pressed="false">This week</button><button type="button" data-pf="month" aria-pressed="false">This month</button></div></div>
-  <div class="pfconnect" id="pfconnect"></div>
-  <div id="pfbody" hidden>
-    <div class="pfsum" id="pfsum"></div>
-    <h3>Open positions</h3>
-    <div class="pfwrap"><table class="pftab"><tbody id="pfopen"></tbody></table></div>
-    <h3>Closed trades · entry → exit</h3>
-    <div class="pfwrap"><table class="pftab"><tbody id="pftrades"></tbody></table></div>
-    <div id="pfdays" hidden></div>
-    <div id="pfstocks" hidden></div>
-    <p class="small soft" id="pfnote"></p>
-  </div>
-  <div class="eng" id="eng"></div>
-  <p class="small soft pffoot">Read-only: never places, changes or cancels orders. Entry and exit come from your filled orders (first in, first out); P&amp;L excludes fees. Today / week / month apply to the Robinhood account above.</p>
-</section>
+
 
 
 
@@ -1256,167 +1252,21 @@ function drawAlerts(){const a=$('allink');if(!a)return;drawHeld();const n=pt(),t
     e=>{clearTimeout(tmr);AL.err='Couldn\'t load the alert log ('+(e&&e.message||'error')+')';drawAlerts()})})();
 setInterval(alResolve,15000);
 drawAlerts();
-/* ---------- v4.2: personal portfolio. Your Robinhood accounts; reads only, never places orders ---------- */
-const PORT={acct:LS.get('tdesk.port.v42',null),span:LS.get('tdesk.pspan.v42','day'),busy:false,err:null,asof:null,trips:[],open:[],stocks:[],marks:{},sq:{},t0:Date.now(),timer:0,accts:null,aerr:null};
-const pmask=a=>'••'+String(a||'').slice(-4);
-const usd2=v=>(v<0?'−':v>0?'+':'')+'$'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pcls=v=>v>0?'up':v<0?'down':'';
-const pdate=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric',day:'numeric'}).format(d);
-const ptime=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'}).format(d);
-const pheld=ms=>{const m=Math.round(ms/60000);return m<60?m+'m':m<1440?Math.floor(m/60)+'h '+(m%60)+'m':Math.round(m/1440)+'d'};
-const pcon=f=>esc(f.sym)+' '+esc(+f.exp.slice(5,7)+'/'+ +f.exp.slice(8,10))+' '+esc(String(+f.strike))+(f.type==='call'?'C':'P');
-/* PT midnight of a PT calendar day, as a Date */
-function ptMidnight(ymd){const g=new Date(ymd+'T08:00:00Z'),p=pt(g);return new Date(g.getTime()-(p.min*60+p.sec)*1000)}
-function spanStart(s){const n=pt();if(s==='day')return ptMidnight(n.ymd);if(s==='week')return ptMidnight(weekStart());return ptMidnight(n.ymd.slice(0,8)+'01')}
-
-/* pair opening and closing fills per contract, first in first out */
-function pairFills(orders){const fills=[];
-  orders.forEach(o=>(o.legs||[]).forEach(l=>(l.executions||[]).forEach(x=>{const q=+x.quantity||0,px=+x.price;if(!q||!isFinite(px))return;
-    fills.push({oid:l.option_id,sym:o.chain_symbol||'?',exp:l.expiration_date||'',strike:l.strike_price,type:l.option_type,side:l.side,eff:l.position_effect,px,q,t:new Date(x.timestamp),mult:+o.trade_value_multiplier||100})})));
-  fills.sort((a,b)=>a.t-b.t);const lots={},trips=[];
-  fills.forEach(f=>{const L=lots[f.oid]||(lots[f.oid]=[]);
-    if(f.eff==='open'){L.push({px:f.px,q:f.q,t:f.t,dir:f.side==='buy'?1:-1,f});return}
-    let q=f.q,cost=0,got=0,t0=null,dir=f.side==='sell'?1:-1;
-    while(q>1e-9&&L.length){const lot=L[0],k=Math.min(q,lot.q);cost+=lot.px*k;got+=k;t0=t0||lot.t;dir=lot.dir;lot.q-=k;q-=k;if(lot.q<=1e-9)L.shift()}
-    if(got)trips.push({f,q:got,entry:cost/got,exit:f.px,t0,t1:f.t,dir,pnl:(f.px-cost/got)*got*f.mult*dir});
-    if(q>1e-9)trips.push({f,q,entry:null,exit:f.px,t0:null,t1:f.t,dir,pnl:null})});
-  const today=pt().ymd,open=[];
-  Object.values(lots).forEach(L=>L.forEach(l=>{if(l.q<=1e-9)return;
-    if(l.f.exp&&l.f.exp<today)trips.push({f:l.f,q:l.q,entry:l.px,exit:0,t0:l.t,t1:new Date(l.f.exp+'T21:00:00Z'),dir:l.dir,pnl:-l.px*l.q*l.f.mult*l.dir,expired:true});
-    else open.push(l)}));
-  trips.sort((a,b)=>b.t1-a.t1);return{trips,open}}
-
-async function pCall(tool,args){return PAY(await MCP.callTool('Robinhood',tool,args))}
-async function portLoad(){if(!MCP||!PORT.acct||PORT.busy)return;PORT.busy=true;drawPort();
-  try{const from=new Date(spanStart(PORT.span).getTime()-5*864e5).toISOString(),orders=[];let cur,pages=0;
-    do{const a={account_number:PORT.acct,state:'filled',created_at_gte:from};if(cur)a.cursor=cur;
-      const p=await pCall('get_option_orders',a),d=(p&&p.data)||{};(d.orders||[]).forEach(o=>orders.push(o));cur=d.next||(p&&p.next)||'';pages++}while(cur&&pages<15);
-    const r=pairFills(orders);PORT.trips=r.trips;PORT.open=r.open;PORT.more=!!cur;
-    const ids=[...new Set(r.open.map(l=>l.f.oid))];PORT.marks={};
-    if(ids.length){try{const q=await pCall('get_option_quotes',{instrument_ids:ids});((q&&q.data&&q.data.results)||[]).forEach(x=>{const z=x.quote||x,mk=+z.mark_price;if(z.instrument_id&&isFinite(mk))PORT.marks[z.instrument_id]=mk})}catch(e){}}
-    try{const s=await pCall('get_equity_positions',{account_number:PORT.acct}),pos=((s&&s.data&&s.data.positions)||[]).filter(x=>+x.quantity);PORT.stocks=pos;
-      if(pos.length){const q=await pCall('get_equity_quotes',{symbols:pos.map(x=>x.symbol)});((q&&q.data&&q.data.results)||[]).forEach(x=>{const z=x.quote||{};if(z.last_trade_price)PORT.sq[x.symbol]={last:+z.last_trade_price,prev:+(z.adjusted_previous_close||z.previous_close)||null}})}}catch(e){}
-    PORT.err=null;PORT.asof=new Date()}
-  catch(e){PORT.err=(e&&(e.code||e.message))||'error'}
-  PORT.busy=false;drawPort()}
-
-
-/* personal desk: always on, account picked from the dropdown (default = Robinhood's default account) */
-async function portAccts(){if(PORT.accts||!MCP)return;PORT.accts=[];
-  try{const p=await pCall('get_accounts',{}),list=((p&&p.data&&p.data.accounts)||[]).filter(a=>a.state==='active'&&!a.deactivated);if(!list.length)throw new Error('no accounts');
-    PORT.accts=list;if(!list.some(a=>a.account_number===PORT.acct)){const d=list.find(a=>a.is_default)||list[0];PORT.acct=d.account_number}
-    PORT.aerr=null;drawPort();portLoad()}
-  catch(e){PORT.accts=null;PORT.aerr=(e&&(e.code||e.message))||'error';drawPort()}}
-const aName=a=>a.nickname||(a.brokerage_account_type==='ira_roth'?'Roth IRA':a.type==='margin'?'margin':a.brokerage_account_type||a.type);
-function portPick(a){PORT.acct=a;LS.set('tdesk.port.v42',a);PORT.trips=[];PORT.open=[];PORT.stocks=[];PORT.asof=null;PORT.err=null;
-  const s=$('acct');if(s&&[...s.options].some(o=>o.value===a)&&s.value!==a){s.value=a;s.dispatchEvent(new Event('change'))}
-  drawPort();portLoad()}
-function drawConnect(){const el=$('pfconnect');
-  if(!MCP){el.innerHTML='<div class="soft small">'+(Date.now()-PORT.t0>15000?'Open this board in Claude to load your Robinhood accounts.':'Loading your Robinhood accounts…')+'</div>';return}
-  if(PORT.aerr){el.innerHTML='<div class="pferr small">Couldn\'t load your Robinhood accounts ('+esc(PORT.aerr)+'). Retrying…</div>';return}
-  if(!PORT.accts||!PORT.accts.length){el.innerHTML='<div class="soft small">Loading your Robinhood accounts…</div>';return}
-  let s=$('pfacct');
-  if(!s||s.options.length!==PORT.accts.length){el.innerHTML='<label class="small"><span class="soft">Robinhood account </span><select id="pfacct"></select></label> <span id="pfstat" class="soft small"></span> <button type="button" id="pfref">Refresh</button>';
-    s=$('pfacct');s.innerHTML=PORT.accts.map(a=>'<option value="'+esc(a.account_number)+'">'+esc(aName(a))+' '+pmask(a.account_number)+'</option>').join('');
-    s.onchange=()=>portPick(s.value);$('pfref').onclick=()=>{portLoad();engLoad(true)}}
-  if(s.value!==PORT.acct)s.value=PORT.acct;
-  $('pfstat').textContent=(PORT.asof?'· updated '+ptime(PORT.asof):'')+(PORT.busy?' · loading…':'')}
-function drawPort(){if(!$('port'))return;drawConnect();const body=$('pfbody'),on=!!(PORT.acct&&MCP&&PORT.accts&&PORT.accts.length);body.hidden=!on;
-  document.querySelectorAll('[data-pf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pf===PORT.span));if(!on)return;
-  if(PORT.err){$('pfsum').innerHTML='<div class="pferr small">Robinhood didn\'t answer ('+esc(PORT.err)+'). It will try again in a minute.</div>';return}
-  if(!PORT.asof){$('pfsum').innerHTML='<div class="soft small">Loading your trades…</div>';$('pfopen').innerHTML='';$('pftrades').innerHTML='';$('pfdays').innerHTML='';$('pfstocks').innerHTML='';return}
-  const st=spanStart(PORT.span),T=PORT.trips.filter(t=>t.t1>=st),K=T.filter(t=>t.pnl!=null),W=K.filter(t=>t.pnl>0),Lo=K.filter(t=>t.pnl<0),sum=a=>a.reduce((s,t)=>s+t.pnl,0);
-  const tot=sum(K),wr=K.length?Math.round(W.length/K.length*100):null,aw=W.length?sum(W)/W.length:null,al=Lo.length?sum(Lo)/Lo.length:null;
-  const held=K.filter(t=>t.t0&&!t.expired),ah=held.length?held.reduce((s,t)=>s+(t.t1-t.t0),0)/held.length:null;
-  let up=0,upn=0;const openRows=PORT.open.map(l=>{const mk=PORT.marks[l.f.oid],u=mk!=null?(mk-l.px)*l.q*l.f.mult*l.dir:null;if(u!=null){up+=u;upn++}return{l,mk,u}});
-  const lbl={day:'today',week:'this week',month:'this month'}[PORT.span];
-  const tile=(k,v,c,s)=>'<div class="pft"><div class="small soft">'+k+'</div><div class="pfv num '+(c||'')+'">'+v+'</div>'+(s?'<div class="small soft">'+s+'</div>':'')+'</div>';
-  $('pfsum').innerHTML=tile('Realized '+lbl,K.length?usd0(tot):'$0',pcls(tot),K.length+' closed trade'+(K.length===1?'':'s'))+
-    tile('Win rate',wr==null?'—':wr+'%','',W.length+' won · '+Lo.length+' lost')+
-    tile('Average win / loss',(aw==null?'—':usd0(aw))+' / '+(al==null?'—':usd0(al)),'',aw!=null&&al?'reward-to-risk '+(aw/Math.abs(al)).toFixed(2):'')+
-    tile('Average hold',ah==null?'—':pheld(ah),'',K.length?'best '+usd0(Math.max(...K.map(t=>t.pnl)))+' · worst '+usd0(Math.min(...K.map(t=>t.pnl))):'')+
-    tile('Open now',PORT.open.length?usd0(up):'None',PORT.open.length?pcls(up):'',PORT.open.length?PORT.open.length+' position'+(PORT.open.length===1?'':'s')+(upn<PORT.open.length?' · some marks missing':''):'no open options');
-  $('pfopen').innerHTML=openRows.length?openRows.map(({l,mk,u})=>{const pc=mk!=null&&l.px?((mk-l.px)/l.px*100*l.dir):null;
-    return'<tr><td><b>'+pcon(l.f)+'</b>'+(l.dir<0?' <span class="soft small">short</span>':'')+'<div class="small soft">'+esc(String(+l.q))+' contract'+(l.q===1?'':'s')+'</div></td><td>Entry <b class="num">$'+f2(l.px)+'</b><div class="small soft">'+esc(pdate(l.t))+' '+esc(ptime(l.t))+'</div></td><td>Now <b class="num">'+(mk!=null?'$'+f2(mk):'—')+'</b><div class="small soft">held '+pheld(Date.now()-l.t)+'</div></td><td class="r"><b class="num '+pcls(u)+'">'+(u!=null?usd0(u):'—')+'</b><div class="small num '+pcls(u)+'">'+(pc!=null?sg(pc,1)+'%':'')+'</div></td></tr>'}).join(''):'<tr><td class="soft small" colspan="4">No open option positions.</td></tr>';
-  $('pftrades').innerHTML=T.length?T.map(t=>{const pc=t.entry?((t.exit-t.entry)/t.entry*100*t.dir):null,old=pt(t.t1).ymd!==pt().ymd;
-    return'<tr><td><b>'+pcon(t.f)+'</b>'+(t.dir<0?' <span class="soft small">short</span>':'')+'<div class="small soft">'+esc(String(+t.q))+' contract'+(t.q===1?'':'s')+(t.t0&&!t.expired?' · held '+pheld(t.t1-t.t0):'')+'</div></td>'+
-      '<td>Entry <b class="num">'+(t.entry!=null?'$'+f2(t.entry):'—')+'</b><div class="small soft">'+(t.t0?esc((old||pt(t.t0).ymd!==pt().ymd?pdate(t.t0)+' ':'')+ptime(t.t0)):'opened before this range')+'</div></td>'+
-      '<td>Exit <b class="num">'+(t.expired?'expired':'$'+f2(t.exit))+'</b><div class="small soft">'+(t.expired?'no closing fill: counted as worthless':esc((old?pdate(t.t1)+' ':'')+ptime(t.t1)))+'</div></td>'+
-      '<td class="r"><b class="num '+pcls(t.pnl)+'">'+(t.pnl!=null?usd0(t.pnl):'—')+'</b><div class="small num '+pcls(t.pnl)+'">'+(pc!=null?sg(pc,1)+'%':'')+'</div></td></tr>'}).join(''):'<tr><td class="soft small" colspan="4">No closed option trades '+lbl+'.</td></tr>';
-  const days={};K.forEach(t=>{const d=pt(t.t1).ymd;(days[d]||(days[d]={n:0,w:0,p:0})).n++;days[d].p+=t.pnl;if(t.pnl>0)days[d].w++});const dk=Object.keys(days).sort().reverse();
-  $('pfdays').hidden=PORT.span==='day'||!dk.length;
-  $('pfdays').innerHTML='<h3>By day</h3><div class="pfdl">'+dk.map(d=>'<div class="pfd"><span class="soft small">'+esc(new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'short',month:'numeric',day:'numeric'}).format(new Date(d+'T12:00:00Z')))+'</span><b class="num '+pcls(days[d].p)+'">'+usd0(days[d].p)+'</b><span class="small soft">'+days[d].n+(days[d].n===1?' trade · ':' trades · ')+days[d].w+' won</span></div>').join('')+'</div>';
-  const S=PORT.stocks;$('pfstocks').hidden=!S.length;
-  $('pfstocks').innerHTML='<h3>Stocks</h3><table class="pftab"><tbody>'+S.map(x=>{const q=+x.quantity,c=+x.average_buy_price,z=PORT.sq[x.symbol],v=z?z.last:null,u=v!=null&&c?(v-c)*q:null;
-    return'<tr><td><b>'+esc(x.symbol)+'</b><div class="small soft">'+esc(String(+q.toFixed(4)))+' shares</div></td><td>Avg cost <b class="num">'+(c?'$'+f2(c):'—')+'</b></td><td>Now <b class="num">'+(v!=null?'$'+f2(v):'—')+'</b></td><td class="r"><b class="num '+pcls(u)+'">'+(u!=null?usd2(u):'—')+'</b><div class="small num '+pcls(u)+'">'+(u!=null&&c?sg((v-c)/c*100,1)+'%':'')+'</div></td></tr>'}).join('')+'</tbody></table>';
-  $('pfnote').textContent=PORT.more?'Showing the most recent orders only: there were too many to load at once.':''}
-
-
-document.querySelectorAll('[data-pf]').forEach(b=>b.addEventListener('click',()=>{PORT.span=b.dataset.pf;LS.set('tdesk.pspan.v42',PORT.span);drawPort();portLoad()}));
-$('acct').addEventListener('change',e=>{if(PORT.acct!==e.target.value&&PORT.accts&&PORT.accts.some(a=>a.account_number===e.target.value)){PORT.acct=e.target.value;LS.set('tdesk.port.v42',PORT.acct);PORT.asof=null;drawPort();portLoad()}});
-setInterval(()=>{if(!MCP){if(Date.now()-PORT.t0<20000)drawPort();return}
-  if(!PORT.accts&&!PORT.aerr)portAccts();else if(PORT.aerr&&Date.now()%30000<2000){PORT.aerr=null;portAccts()}
-  const s=$('acct');if(PORT.acct&&s&&s.value!==PORT.acct&&[...s.options].some(o=>o.value===PORT.acct)){s.value=PORT.acct;s.dispatchEvent(new Event('change'))}
-  if(PORT.acct&&PORT.accts&&!PORT.asof&&!PORT.busy&&!PORT.err)portLoad()},2000);
-setInterval(()=>{if(PORT.acct&&MCP&&document.visibilityState==='visible')portLoad()},60000);
-drawPort();
-/* ---------- v4.2: Engine 1 investing accounts 1 & 2 (not on the Robinhood connector) ----------
-   Shares and average cost come from the Engine1_Portfolio_v2 Google Sheet, read through the Google Drive connector;
-   prices come live from Robinhood quotes. Reads only. */
-const ENG_FILE='1l1NurrL9bMIkmL6mo3NOHBz_GFJA3Lz7J9qQkakXGOc',ENG_URL='https://docs.google.com/spreadsheets/d/'+ENG_FILE+'/edit';
-const ENG_SAVED={asof:'Dec 13, 2026',accts:[
-  {n:1,sub:'Individual Taxable · Mixed Dividend + Growth',rows:[['T',13.01,27.5],['META',0.402348,650],['GOOGL',0.666586,290],['MSFT',0.512586,430],['UPS',1.53,100],['RIVN',6.16,15],['UNH',0.23963,310],['NBIS',0.371721,105],['XOM',0.451404,116],['RVI',1,25]],
-   pri:[['XOM',60],['MSFT',55],['T',45],['UPS',35],['META',30],['GOOGL',25],['UNH',25]]},
-  {n:2,sub:'Individual Taxable · Dividend Oriented',rows:[['EPD',3.82,38],['ABBV',0.385729,210],['VIG',0.382729,224],['ARM',0.276256,160],['AMD',0.187231,253]],
-   pri:[['EPD',80],['ABBV',60],['VIG',35],['ARM',15],['AMD',10]]}]};
-const ENG={accts:ENG_SAVED.accts,src:'saved',asof:ENG_SAVED.asof,q:{},qasof:null,busy:false,err:null,read:false};
-
-function engParse(text){const out=[];if(typeof text!=='string')return out;
-  text.split(/^# /m).forEach(sec=>{const h=sec.split('\n')[0];const m=h.match(/Account\s*(\d)\s*$/);if(!m||/Monthly/i.test(h))return;
-    const lines=sec.split('\n').map(s=>s.trim()),rows=[],pri=[];let mode='',sub='';
-    lines.forEach(l=>{if(!sub&&/·/.test(l)&&!/^ACCOUNT\s*\d/i.test(l))sub=l.split('·').slice(0,2).map(s=>s.trim()).join(' · ');
-      if(/^TICKER,SHARES/i.test(l)){mode='h';return}if(/^RANK,TICKER/i.test(l)){mode='p';return}
-      if(/^TOTAL\b/i.test(l)||/^RULES/i.test(l)||/^KEY RULES/i.test(l)){mode='';return}
-      if(mode==='h'){const r=l.match(/^([A-Z][A-Z0-9.\-]{0,9}),([\d.]+),\$(\d{1,3}(?:,\d{3})*(?:\.\d+)?)/);if(r)rows.push([r[1],+r[2],+r[3].replace(/,/g,'')])}
-      if(mode==='p'){const r=l.match(/^\d+,([A-Z][A-Z0-9.\-]{0,9}),\$(\d+)/);if(r)pri.push([r[1],+r[2]])}});
-    if(rows.length)out.push({n:+m[1],sub,rows,pri})});
-  return out.filter(a=>a.n===1||a.n===2).sort((a,b)=>a.n-b.n)}
-function engSnip(o,d){if(d>4||o==null)return null;if(typeof o==='string'){if(/^\s*[\[{]/.test(o)){try{return engSnip(JSON.parse(o),d+1)}catch(e){}}return /#\s.*Account\s*\d/.test(o)?o:null}
-  if(typeof o!=='object')return null;if(typeof o.contentSnippet==='string')return o.contentSnippet;
-  for(const k in o){const r=engSnip(o[k],d+1);if(r)return r}return null}
-
-async function engLoad(force){if(!MCP||ENG.busy)return;ENG.busy=true;drawEng();
-  if(force||!ENG.read){try{const r=await MCP.callTool('Google Drive','get_file_metadata',{fileId:ENG_FILE,snippetVerbosity:'MAX_ALLOWED'}),p=PAY(r);
-      const a=engParse(engSnip(p,0)||engSnip(r,0));if(a.length===2){ENG.accts=a;ENG.src='live';ENG.asof=(p&&p.modifiedTime)?pdate(new Date(p.modifiedTime)):'now';ENG.err=null}
-      else ENG.err='the sheet didn\'t list the Account 1 and 2 holdings';}
-    catch(e){ENG.err='Google Drive didn\'t answer ('+((e&&(e.code||e.message))||'error')+')'}ENG.read=true}
-  try{const syms=[...new Set(ENG.accts.flatMap(a=>a.rows.map(r=>r[0])))],q=await pCall('get_equity_quotes',{symbols:syms});
-    ((q&&q.data&&q.data.results)||[]).forEach(x=>{const z=x.quote||{};if(z.last_trade_price)ENG.q[x.symbol]={last:+z.last_trade_price,prev:+(z.adjusted_previous_close||z.previous_close)||null}});ENG.qasof=new Date()}catch(e){}
-  ENG.busy=false;drawEng()}
-
-function engCalc(a){let v=0,c=0,d=0,miss=0;const rows=a.rows.map(([t,sh,ac])=>{const z=ENG.q[t],px=z?z.last:null,val=px!=null?px*sh:null,cost=ac*sh;
-    if(val!=null){v+=val;c+=cost;if(z.prev)d+=(px-z.prev)*sh}else miss++;return{t,sh,ac,px,val,cost,pl:val!=null?val-cost:null,dp:z&&z.prev?(px-z.prev)/z.prev*100:null}});
-  rows.forEach(r=>r.w=v&&r.val!=null?r.val/v*100:null);rows.sort((x,y)=>(y.val||0)-(x.val||0));return{rows,v,c,d,miss}}
-
-function drawEng(){const el=$('eng');if(!el)return;
-  const A=ENG.accts.map(a=>Object.assign({a},engCalc(a))),tv=A.reduce((s,x)=>s+x.v,0),tc=A.reduce((s,x)=>s+x.c,0),td=A.reduce((s,x)=>s+x.d,0),have=Object.keys(ENG.q).length>0;
-  const tile=(k,v,c,s)=>'<div class="pft"><div class="small soft">'+k+'</div><div class="pfv num '+(c||'')+'">'+v+'</div>'+(s?'<div class="small soft">'+s+'</div>':'')+'</div>';
-  const pc=(a,b)=>b?sg(a/b*100,1)+'%':'';
-  let h='<div class="engh"><h3>Engine 1 · Accounts 1 &amp; 2</h3><span class="small soft">Engine 1 wins: 75% → Account 1 · 25% → Account 2</span></div>'+
-    '<p class="small soft engsrc">Separate Robinhood login, not on the connector. Shares and average cost from your <a href="'+ENG_URL+'" target="_blank" rel="noopener">Engine1_Portfolio_v2 sheet</a> ('+
-    (ENG.src==='live'?'read live, last edited '+esc(ENG.asof):'saved copy from '+esc(ENG.asof)+(ENG.err?': '+esc(ENG.err):MCP?', reading the live sheet…':''))+'); prices live from Robinhood'+(ENG.qasof?' · '+esc(ptime(ENG.qasof)):'')+(ENG.busy?' · loading…':'')+'.</p>';
-  if(!have){el.innerHTML=h+'<div class="soft small">'+(MCP?'Loading prices…':'Open this board in Claude to price these holdings.')+'</div>';return}
-  h+='<div class="pfsum">'+A.map(x=>tile('Account '+x.a.n+' value','$'+f2(x.v),'',(x.c?'<span class="'+pcls(x.v-x.c)+'">'+usd2(x.v-x.c)+' ('+pc(x.v-x.c,x.c)+')</span> vs cost':'')+(x.miss?' · '+x.miss+' unpriced':''))).join('')+
-    tile('Both accounts','$'+f2(tv),'','<span class="'+pcls(tv-tc)+'">'+usd2(tv-tc)+' ('+pc(tv-tc,tc)+')</span> vs cost $'+f2(tc))+
-    tile('Today',usd2(td),pcls(td),pc(td,tv-td)+' since yesterday\'s close')+'</div>';
-  A.forEach(x=>{h+='<h3 class="engacct">Account '+x.a.n+' <span class="small soft">'+esc(x.a.sub||'')+'</span></h3><div class="pfwrap"><table class="pftab engtab"><thead><tr><th>Ticker</th><th class="r">Shares</th><th class="r">Avg cost</th><th class="r">Price</th><th class="r">Value</th><th class="r">Gain / loss</th><th class="r">Weight</th></tr></thead><tbody>'+
-    x.rows.map(r=>'<tr><td><b>'+esc(r.t)+'</b></td><td class="r num" data-l="Shares">'+esc(String(+r.sh.toFixed(4)))+'</td><td class="r num" data-l="Avg cost">$'+f2(r.ac)+'</td><td class="r num" data-l="Price">'+(r.px!=null?'$'+f2(r.px)+(r.dp!=null?' <span class="small '+pcls(r.dp)+'">'+sg(r.dp,1)+'%</span>':''):'—')+'</td><td class="r num" data-l="Value">'+(r.val!=null?'$'+f2(r.val):'—')+'</td><td class="r num '+pcls(r.pl)+'" data-l="Gain / loss">'+(r.pl!=null?usd2(r.pl)+' <span class="small">('+pc(r.pl,r.cost)+')</span>':'—')+'</td><td class="r num" data-l="Weight">'+(r.w!=null?r.w.toFixed(1)+'%':'—')+'</td></tr>').join('')+'</tbody></table></div>';
-    if(x.a.pri&&x.a.pri.length)h+='<p class="small engpri"><b>Next money:</b> '+x.a.pri.map(p=>esc(p[0])+' $'+p[1]).join(' → ')+' <span class="soft">· $'+x.a.pri.reduce((s,p)=>s+p[1],0)+'/mo</span></p>'});
-  el.innerHTML=h}
-
-setInterval(()=>{if(MCP&&!ENG.read&&!ENG.busy)engLoad(false)},2000);
-setInterval(()=>{if(MCP&&document.visibilityState==='visible')engLoad(false)},60000);
-drawEng();
+/* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief (same read as the Desk read panel) ---------- */
+function drawQR(){const el=$('qread');if(!el)return;let r;try{r=READ||ruleRead()}catch(e){return}if(!r)return;
+  const all=[].concat(r.qqq||[],r.spx||[]).map(x=>String(x));
+  const pick=s=>all.find(x=>new RegExp('^'+s+'\\b').test(x))||'';
+  const tag=(x,def)=>{const m=x.match(/\(([\d,.]+)\)/),v=m?+m[1].replace(/,/g,''):0;return (def==='QQQ'?'QQQ':v>2000?'SPX':'SPY')+': '+x};
+  const setups=(r.qqq||[]).filter(x=>/setup/i.test(x)).map(x=>tag(x,'QQQ')).concat((r.spx||[]).filter(x=>/setup/i.test(x)).map(x=>tag(x,'SPX'))),tide=all.find(x=>/tide/i.test(x));
+  const card=s=>{const q=Q[s]||{},px=q.last,ch=q.prev?(px-q.prev)/q.prev*100:null;let t=pick(s).replace(new RegExp('^'+s+'\\s*([−+-][\\d.]+%\\s*)?(is\\s*)?'),'');
+    t=t?t.charAt(0).toUpperCase()+t.slice(1):'No read yet.';
+    return '<div class="qrc"><div class="qrh"><b>'+s+'</b> <span class="num">'+(px?f2(px):'—')+'</span>'+(ch!=null?' <span class="num '+(ch>=0?'up':'down')+'">'+sg(ch)+'%</span>':'')+'</div><div class="small">'+esc(t)+'</div></div>'};
+  el.innerHTML='<div class="qrt"><h2>Market in brief</h2><span class="small soft">Same read as the full view\'s Desk read · <button type="button" class="linkbtn" id="qrmore">Open the Desk read</button></span></div><div class="qrg">'+['QQQ','SPY','SPX'].map(card).join('')+'</div>'+
+    (setups.length||tide?'<p class="small qrx">'+esc(setups.concat(tide?[tide]:[]).join(' · '))+'</p>':'');
+  const m=$('qrmore');if(m)m.onclick=()=>{if(typeof showGrp==='function')showGrp('read')}}
+{const _dr=drawRead;drawRead=function(){_dr();try{drawQR()}catch(e){}}}
+setInterval(()=>{try{drawQR()}catch(e){}},10000);
+drawQR();
 
 /* ---------- desk read (Claude) ---------- */
 let SAMPLE=null,lastRead=0,reading=false,ac=null,backoff=0;
