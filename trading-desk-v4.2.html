@@ -309,6 +309,7 @@ body.focus .optile .obest{padding:6px 10px}
 .qread .qrx{margin:8px 0 0}
 .linkbtn{all:unset;cursor:pointer;text-decoration:underline;font-weight:700;color:var(--ink)}.linkbtn:focus-visible{outline:2px solid var(--sky)}
 @media(max-width:760px){.qread .qrg{grid-template-columns:1fr}}
+.qread .qrhd{font:600 15px var(--fb);color:var(--soft)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -1252,17 +1253,25 @@ function drawAlerts(){const a=$('allink');if(!a)return;drawHeld();const n=pt(),t
     e=>{clearTimeout(tmr);AL.err='Couldn\'t load the alert log ('+(e&&e.message||'error')+')';drawAlerts()})})();
 setInterval(alResolve,15000);
 drawAlerts();
-/* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief (same read as the Desk read panel) ---------- */
-function drawQR(){const el=$('qread');if(!el)return;let r;try{r=READ||ruleRead()}catch(e){return}if(!r)return;
-  const all=[].concat(r.qqq||[],r.spx||[]).map(x=>String(x));
-  const pick=s=>all.find(x=>new RegExp('^'+s+'\\b').test(x))||'';
-  const tag=(x,def)=>{const m=x.match(/\(([\d,.]+)\)/),v=m?+m[1].replace(/,/g,''):0;return (def==='QQQ'?'QQQ':v>2000?'SPX':'SPY')+': '+x};
-  const setups=(r.qqq||[]).filter(x=>/setup/i.test(x)).map(x=>tag(x,'QQQ')).concat((r.spx||[]).filter(x=>/setup/i.test(x)).map(x=>tag(x,'SPX'))),tide=all.find(x=>/tide/i.test(x));
-  const card=s=>{const q=Q[s]||{},px=q.last,ch=q.prev?(px-q.prev)/q.prev*100:null;let t=pick(s).replace(new RegExp('^'+s+'\\s*([−+-][\\d.]+%\\s*)?(is\\s*)?'),'');
-    t=t?t.charAt(0).toUpperCase()+t.slice(1):'No read yet.';
-    return '<div class="qrc"><div class="qrh"><b>'+s+'</b> <span class="num">'+(px?f2(px):'—')+'</span>'+(ch!=null?' <span class="num '+(ch>=0?'up':'down')+'">'+sg(ch)+'%</span>':'')+'</div><div class="small">'+esc(t)+'</div></div>'};
-  el.innerHTML='<div class="qrt"><h2>Market in brief</h2><span class="small soft">Same read as the full view\'s Desk read · <button type="button" class="linkbtn" id="qrmore">Open the Desk read</button></span></div><div class="qrg">'+['QQQ','SPY','SPX'].map(card).join('')+'</div>'+
-    (setups.length||tide?'<p class="small qrx">'+esc(setups.concat(tide?[tide]:[]).join(' · '))+'</p>':'');
+/* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief, in plain English (built from the same numbers as the Desk read) ---------- */
+function qrSay(s){const c=C(s);if(!c)return{t:'No price data yet.',p:null};const p=pcOf(s),lv=c.lv,P=c.price,out=[];
+  out.push(P>=lv.vwap?'Trading above its average price for the day, so buyers have the upper hand.':'Trading below its average price for the day, so sellers have the upper hand.');
+  if(lv.dH>lv.dL){const r=(P-lv.dL)/(lv.dH-lv.dL);out.push(r<=.25?'Sitting near today\'s low ('+f2(lv.dL)+').':r>=.75?'Sitting near today\'s high ('+f2(lv.dH)+').':'In the middle of today\'s range ('+f2(lv.dL)+' to '+f2(lv.dH)+').')}
+  out.push(c.cs>=3&&c.cs>=c.ps?'Signs point up: '+c.cs+' of 4 favor calls.':c.ps>=3?'Signs point down: '+c.ps+' of 4 favor puts.':'No clear direction yet ('+c.cs+' of 4 up, '+c.ps+' of 4 down).');
+  return{t:out.join(' '),p}}
+function drawQR(){const el=$('qread');if(!el)return;const S3=['QQQ','SPY','SPX'],R={};S3.forEach(s=>{try{R[s]=qrSay(s)}catch(e){R[s]={t:'No read yet.',p:null}}});
+  const ps=S3.map(s=>R[s].p).filter(x=>x!=null);
+  const head=ps.length<2?'':ps.every(x=>x<0)?'The market is falling today.':ps.every(x=>x>0)?'The market is rising today.':'The market is mixed today.';
+  const extra=[];
+  const act={c:[],p:[]};S3.forEach(s=>{const c=C(s);if(!c||!c.sigs||!c.sigs.length)return;const l=c.sigs[c.sigs.length-1];if(l.k==='e')act[l.side].push(s+' since '+hm(l.m))});
+  const lst=a=>a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0];
+  if(act.p.length)extra.push('A possible put trade (betting on a drop) is still active on '+lst(act.p)+'.');
+  if(act.c.length)extra.push('A possible call trade (betting on a rise) is still active on '+lst(act.c)+'.');
+  if(typeof TIDE!=='undefined'&&TIDE.length){const t=TIDE[TIDE.length-1],n=t.c-t.p;extra.push(n>=0?'Overall, more money is betting on the market going up ('+mny(n)+').':'Overall, more money is betting on the market going down ('+mny(n)+').')}
+  const card=s=>{const q=Q[s]||{},px=q.last||(C(s)||{}).price,ch=R[s].p;
+    return '<div class="qrc"><div class="qrh"><b>'+s+'</b> <span class="num">'+(px?f2(px):'—')+'</span>'+(ch!=null?' <span class="num '+(ch>=0?'up':'down')+'">'+sg(ch)+'%</span>':'')+'</div><div class="small">'+esc(R[s].t)+'</div></div>'};
+  el.innerHTML='<div class="qrt"><h2>Market in brief'+(head?' <span class="qrhd">· '+esc(head)+'</span>':'')+'</h2><button type="button" class="linkbtn small" id="qrmore">More detail: Desk read</button></div><div class="qrg">'+S3.map(card).join('')+'</div>'+
+    (extra.length?'<p class="small qrx">'+esc(extra.join(' '))+'</p>':'');
   const m=$('qrmore');if(m)m.onclick=()=>{if(typeof showGrp==='function')showGrp('read')}}
 {const _dr=drawRead;drawRead=function(){_dr();try{drawQR()}catch(e){}}}
 setInterval(()=>{try{drawQR()}catch(e){}},10000);
