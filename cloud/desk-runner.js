@@ -84,18 +84,18 @@ const DB={};if(A.db&&fs.existsSync(A.db))for(const ln of fs.readFileSync(A.db,'u
   for(const s of SYMS){await p.evaluate(s=>window.__ev("setSym('"+s+"')"),s);await p.waitForTimeout(7000);
     await p.evaluate(()=>window.__ev('typeof drawGo==="function"&&drawGo()'));await p.waitForTimeout(1500);
     verdicts[s]=await p.evaluate(()=>({head:(document.getElementById('gohead')||{}).textContent||'',sub:((document.getElementById('gosub')||{}).textContent||'').slice(0,400)}))}
-  if(A.eval)await p.evaluate(s=>window.__ev(s),A.eval);/* debugging only */
+  let evalOut=null;if(A.eval)evalOut=await p.evaluate(s=>{try{return JSON.parse(JSON.stringify(window.__ev(s)))}catch(e){return String(e)}},A.eval);/* debugging only */
   await p.evaluate(()=>window.__ev('alResolve()'));await p.waitForTimeout(4000);
   const pst=await p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('tdesk.pstop.v3')||'null')}catch(e){return null}});
   await b.close();fs.unlinkSync(tmp);
   const miss=[...missing.values()];
   if(miss.length){miss.forEach((m,i)=>fs.writeFileSync(path.join(MISS,String(i+1).padStart(2,'0')+'.json'),JSON.stringify(m)));
-    return out({done:false,pt:now,missing:miss.map((m,i)=>({n:String(i+1).padStart(2,'0'),server:m.server,tool:m.tool,args:m.args})),verdicts,errors:errs,
+    return out({done:false,evalOut,pt:now,missing:miss.map((m,i)=>({n:String(i+1).padStart(2,'0'),server:m.server,tool:m.tool,args:m.args})),verdicts,errors:errs,
       note:'Fetch each missing call with the tool and args shown, save the raw result text to resp/NN.json, then run again.'})}
   const ops=[],fresh=[];
   for(const w of writes.values()){const ex=DB[w.id];const op={op:w.op==='update'?'merge':'set',path:'alerts/'+w.id,data:w.data};if(ex)op.ifVersion=ex.version;ops.push(op);
     if(!ex)fresh.push({id:w.id,con:w.data.con,side:w.data.side,ask:w.data.ask,blocked:w.data.blocked||null,stop:w.data.stop,tgt:w.data.tgt,why:w.data.why})}
   /* today's best realized P&L, so the next cloud check (and the desk when you open it) keeps the profit stop right */
   if(pst&&pst.d===now.ymd&&typeof pst.peak==='number'&&pst.peak>0&&(peak0==null||pst.peak>peak0)){const op={op:'merge',path:'alerts/'+SID,data:{state:true,d:now.ymd,peak:pst.peak,ts:Date.now()}};if(DB[SID])op.ifVersion=DB[SID].version;ops.push(op)}
-  out({done:true,pt:now,verdicts,newAlerts:fresh,writes:ops,errors:errs})
+  out({done:true,pt:now,verdicts,newAlerts:fresh,writes:ops,errors:errs,evalOut})
 })().catch(e=>{console.error(e);process.exit(1)});
