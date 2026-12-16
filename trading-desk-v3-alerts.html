@@ -315,7 +315,7 @@ draw();
   DB=db;const tmr=setTimeout(()=>{if(!READY){ERR='The alert log is taking a while to load. Check your connection.';draw()}},10000);
   db.collection('alerts').orderBy('ts','desc').limit(500).onSnapshot(s=>{clearTimeout(tmr);READY=true;ERR=null;
       const editing=document.activeElement&&document.activeElement.tagName==='TEXTAREA'?document.activeElement.dataset.id:null;
-      ROWS=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(!editing)draw()},
+      ROWS=s.docs.filter(d=>!/^state-/.test(d.id)).map(d=>Object.assign({id:d.id},d.data()));if(!editing)draw()},
     e=>{clearTimeout(tmr);ERR='Couldn\'t load the alert log ('+(e&&e.message||'error')+').';draw()})})();
 }
 </script>

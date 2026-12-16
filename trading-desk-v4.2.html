@@ -1248,7 +1248,9 @@ function drawAlerts(){const a=$('allink');if(!a)return;drawHeld();const n=pt(),t
 (async()=>{let db=null;try{db=await claude.use('db')}catch(e){}if(!db){AL.err='The alert log isn\'t available in this view.';drawAlerts();return}
   AL.db=db;drawAlerts();const tmr=setTimeout(()=>{if(!AL.ready){AL.err='The alert log is taking a while to load.';drawAlerts()}},10000);
   db.collection('alerts').orderBy('ts','desc').limit(300).onSnapshot(s=>{clearTimeout(tmr);AL.ready=true;AL.err=null;
-      const local=AL.rows.filter(x=>AL.busy.has(x.id));const got=s.docs.map(d=>Object.assign({id:d.id},d.data()));
+      const local=AL.rows.filter(x=>AL.busy.has(x.id));const got=s.docs.filter(d=>!/^state-/.test(d.id)).map(d=>Object.assign({id:d.id},d.data()));
+      /* today's best P&L as the cloud checks saw it (keeps the profit stop right after the computer was off) */
+      const st=s.docs.find(d=>d.id==='state-'+pt().ymd);if(st){const v=st.data(),cur=LS.get('tdesk.pstop.v3',{});if(typeof v.peak==='number'&&isFinite(v.peak)&&(cur.d!==v.d||!(cur.peak>=v.peak)))LS.set('tdesk.pstop.v3',{d:v.d,peak:v.peak})}
       local.forEach(x=>{if(!got.some(y=>y.id===x.id))got.unshift(x)});AL.rows=got;drawAlerts();drawScore()},
     e=>{clearTimeout(tmr);AL.err='Couldn\'t load the alert log ('+(e&&e.message||'error')+')';drawAlerts()})})();
 setInterval(alResolve,15000);
