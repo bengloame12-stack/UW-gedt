@@ -419,7 +419,7 @@ body.focus .optile .obest{padding:6px 10px}
       <p class="small opplan" id="opplan"></p>
       <div id="opsecs"></div>
       <div class="small soft opshort" style="margin-top:6px">Short view. Turn Focus off for the plan, the gates and every strike.</div>
-      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $3.50 · delta 0.30–0.50 · spread under $0.15 calls / $0.20 puts · reward:risk ≥ 2:1 from the stop (nearest level behind price) to the target (next level ahead). Analysis only: this board never places orders.</div>
+      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $4.50 · delta 0.22–0.50 · spread under $0.22 calls / $0.27 puts · reward:risk ≥ 1.25:1 from the stop (nearest level behind price) to the target (next level ahead). Analysis only: this board never places orders.</div>
     </section>
   </div>
 </div>
@@ -474,7 +474,7 @@ body.focus .optile .obest{padding:6px 10px}
 
 <footer class="foot">
   <div><b>Trading hours (PT)</b>No setup windows: ready any time from the 6:30 open until 12:45. Full size, half if tide is against you. Exit 12:45 default, backstop 1:15. Daily max loss $275: the banner says WAIT once you reach it.</div>
-  <div><b>Contract gates</b>Premium ≤ $3.50 · delta 0.30–0.50 · R/R ≥ 2:1 · spread &lt; $0.15 calls / &lt; $0.20 puts.</div>
+  <div><b>Contract gates</b>Premium ≤ $4.50 · delta 0.22–0.50 · R/R ≥ 1.25:1 · spread &lt; $0.22 calls / &lt; $0.27 puts · out of the money only.</div>
   <div><b>Earnings ahead</b>AVGO Wed Dec 9 · ORCL Mon Dec 14 · MU Thu Dec 17<br><a href="https://claude.ai/artifact/9ZE7X8wPuCaxYMEYn9VhyB" target="_blank" rel="noopener">Market Desk reports</a> · <a href="https://claude.ai/artifact/BqZK7hjkWB9ihvoKuCQ4PL" target="_blank" rel="noopener">Flow Desk</a></div>
 </footer>
 <p class="score"><span id="score"></span></p>
@@ -859,7 +859,7 @@ async function quoteRows(insts){const ids=insts.map(i=>i.id);const p=PAY(await M
   return{rows,asof:new Date(asof||Date.now())}}
 
 /* ---------- contract checker (analysis only: never places orders) ---------- */
-const GATE={prem:3.5,dlo:.30,dhi:.50,spc:.15,spp:.20,rr:2};
+const GATE={prem:4.5,dlo:.22,dhi:.50,spc:.22,spp:.27,rr:1.25};
 const OPT={sym:null,side:null,user:false,res:{},busy:false,chains:{},inst:{},tmr:0,qt:0};
 const OB=[{b:'0',name:'0 days',long:'expires today'},{b:'12',name:'1–2 days',long:'expires in 1–2 trading days'}];
 const okey=(sym,side,b)=>sym+':'+side+':'+b;
@@ -888,7 +888,7 @@ function optGraded(sym,side,b){const c=C(sym);if(!c)return null;const pl=optPlan
   const all=OB.map(o=>optGraded(sym,side,o.b)).filter(Boolean);if(!all.length)return null;
   return all.find(x=>x.rows.some(r=>r.pass===4))||all[0]}
 const conName=(sym,side,r)=>sym+' '+mmdd(r.exp)+' '+(+r.k)+(side==='c'?'C':'P');
-const failTxt=(r,side)=>[!r.g.prem&&'ask $'+r.ask.toFixed(2)+' is over $3.50',!r.g.delta&&'delta '+r.d.toFixed(2)+' is outside 0.30–0.50',!r.g.spread&&'spread $'+r.sp.toFixed(2)+' is too wide',!r.g.rr&&'reward:risk '+r.rr.toFixed(1)+':1 is under 2:1'].filter(Boolean).join('; ');
+const failTxt=(r,side)=>[!r.g.prem&&'ask $'+r.ask.toFixed(2)+' is over $'+GATE.prem.toFixed(2),!r.g.delta&&'delta '+r.d.toFixed(2)+' is outside '+GATE.dlo.toFixed(2)+'–'+GATE.dhi.toFixed(2),!r.g.spread&&'spread $'+r.sp.toFixed(2)+' is too wide (max $'+(side==='c'?GATE.spc:GATE.spp).toFixed(2)+')',!r.g.rr&&'reward:risk '+r.rr.toFixed(2)+':1 is under '+GATE.rr+':1'].filter(Boolean).join('; ');
 function optLine(sym,side){const x=optGraded(sym,side);if(!x)return'';const b=optBest(x.rows);if(!b)return'';return '<span class="oline '+(b.all?'ok':'no')+'">'+(b.all?'✓ '+esc(conName(sym,side,b.r))+' at $'+b.r.ask.toFixed(2)+' passes all 4 gates':'✕ No contract passes all 4 gates (closest: '+esc(conName(sym,side,b.r))+')')+'</span>'}
 function drawOpt(){
   const c=CUR,sym=SYM;if(OPT.sym!==sym){OPT.sym=sym;OPT.user=false}
@@ -905,7 +905,7 @@ function drawOpt(){
     if(!res)body='<div class="empty">'+(LIVE?(OPT.busy?'Checking '+sym+' '+lbl+'…':'Press “Check contracts” to look up '+sym+' '+lbl+'.'):'Open this board in Claude to check '+sym+' '+lbl+(o.b==='12'?' (the snapshot has a sample for QQQ puts).':'.'))+'</div>';
     else if(res.none)body='<div class="empty">'+esc(res.none)+'</div>';
     else if(res.err)body='<div class="empty">'+esc(res.err)+'</div>';
-    else{const rows=res.rows.map(r=>grade(r,side,pl)).sort((a,b)=>side==='c'?a.k-b.k:b.k-a.k),b=optBest(rows);
+    else{const rows=res.rows.filter(r=>otmOK(r,side,(C(sym)||{}).price)).map(r=>grade(r,side,pl)).sort((a,b)=>side==='c'?a.k-b.k:b.k-a.k),b=optBest(rows);
       body=(b?'<div class="obest '+(b.all?'ok':'no')+'"><b>'+(b.all?'Best fit: ':'Closest: ')+esc(conName(sym,side,b.r))+'</b> · ask $'+b.r.ask.toFixed(2)+' · Δ '+b.r.d.toFixed(2)+' · spread $'+b.r.sp.toFixed(2)+' · R:R '+b.r.rr.toFixed(1)+':1<br><span class="small">'+(b.all?'Passes all 4 gates. Rough per contract: about +$'+Math.round(b.r.up)+' at the target, −$'+Math.round(b.r.dn)+' at the stop.':'Fails: '+esc(failTxt(b.r,side))+'.')+'</span></div>':'')+
         '<details class="opdet"><summary>All '+rows.length+' strikes</summary><div class="optwrap"><table class="optbl"><thead><tr><th>Contract</th><th>Ask</th><th>Δ</th><th>Spread</th><th>R:R</th><th>Gates</th></tr></thead><tbody>'+rows.map(r=>'<tr'+(b&&r===b.r?' class="best"':'')+'><td>'+(+r.k)+(side==='c'?'C':'P')+' <span class="soft">'+mmdd(r.exp)+'</span></td>'+cell(r.g.prem,'$'+r.ask.toFixed(2))+cell(r.g.delta,r.d.toFixed(2))+cell(r.g.spread,'$'+r.sp.toFixed(2))+cell(r.g.rr,r.rr.toFixed(1))+'<td><span class="gp g'+r.pass+'">'+r.pass+'/4</span></td></tr>').join('')+'</tbody></table></div></details>'}
     return '<div class="opsec"><h3>'+o.name+' <span class="small soft">'+(res&&res.exp?'exp '+esc(dayName(res.exp)):o.long)+'</span></h3>'+body+'</div>'}).join('');
