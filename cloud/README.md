@@ -82,7 +82,9 @@ All times are PT.
 - Only QQQ is checked by default, the ticker the desk opens on. To check more, pass
   `--syms QQQ,SPY,SPX`. This adds option-contract calls.
 - Contracts are only looked up when the checklist is at 3/4 or better. That is the only time
-  the board can call a trade, so most runs need about 12 small calls.
+  the board can call a trade, so most runs need about 12 small calls. A contract lookup checks 12
+  strikes per expiry (today's, then up to two next-day expiries when nothing passes), so a run that
+  looks up contracts can need up to about 40 more calls.
 - Watchlist stocks, short data and swing ideas are left out because they never raise an
   alert.
 - The daily loss limit and profit stop add up realized P&L across all your Robinhood accounts

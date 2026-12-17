@@ -419,7 +419,7 @@ body.focus .optile .obest{padding:6px 10px}
       <p class="small opplan" id="opplan"></p>
       <div id="opsecs"></div>
       <div class="small soft opshort" style="margin-top:6px">Short view. Turn Focus off for the plan, the gates and every strike.</div>
-      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $4.50 · delta 0.22–0.50 · spread under $0.22 calls / $0.27 puts · reward:risk ≥ 1.25:1 from the stop (just past the nearest level behind price, ⅕ to ⅖ of a day’s range away, counted on a 5-minute close) to the target (the first level ahead at least 3/10 of a day’s range away). Analysis only: this board never places orders.</div>
+      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $4.50 · delta 0.22–0.50 (when nothing passes, today’s and the next 1–2 days’ expiries are both tried, then strikes further out down to delta 0.15) · spread under $0.22 calls / $0.27 puts · reward:risk ≥ 1.25:1 from the stop (just past the nearest level behind price, ⅕ to ⅖ of a day’s range away, counted on a 5-minute close) to the target (the first level ahead at least 3/10 of a day’s range away). Analysis only: this board never places orders.</div>
     </section>
   </div>
 </div>
@@ -474,7 +474,7 @@ body.focus .optile .obest{padding:6px 10px}
 
 <footer class="foot">
   <div><b>Trading hours (PT)</b>No setup windows: ready any time from the 6:30 open until 12:45. Full size, half if tide is against you. Exit 12:45 default, backstop 1:15. Daily max loss $275: the banner says WAIT once you reach it.</div>
-  <div><b>Contract gates</b>Premium ≤ $4.50 · delta 0.22–0.50 · R/R ≥ 1.25:1 · spread &lt; $0.22 calls / &lt; $0.27 puts · out of the money only.</div>
+  <div><b>Contract gates</b>Premium ≤ $4.50 · delta 0.22–0.50 (0.15 for further strikes when nothing else passes) · R/R ≥ 1.25:1 · spread &lt; $0.22 calls / &lt; $0.27 puts · out of the money only.</div>
   <div><b>Earnings ahead</b>AVGO Wed Dec 9 · ORCL Mon Dec 14 · MU Thu Dec 17<br><a href="https://claude.ai/artifact/9ZE7X8wPuCaxYMEYn9VhyB" target="_blank" rel="noopener">Market Desk reports</a> · <a href="https://claude.ai/artifact/BqZK7hjkWB9ihvoKuCQ4PL" target="_blank" rel="noopener">Flow Desk</a></div>
 </footer>
 <p class="score"><span id="score"></span></p>
@@ -859,7 +859,8 @@ async function quoteRows(insts){const ids=insts.map(i=>i.id);const p=PAY(await M
   return{rows,asof:new Date(asof||Date.now())}}
 
 /* ---------- contract checker (analysis only: never places orders) ---------- */
-const GATE={prem:4.5,dlo:.22,dhi:.50,spc:.22,spp:.27,rr:1.25};
+const GATE={prem:4.5,dlo:.22,dhi:.50,dfar:.15,spc:.22,spp:.27,rr:1.25};
+/* fewer missed trades (Dec 17): when no contract passes, try the other expiry bucket, then further strikes (delta down to GATE.dfar) */
 const OPT={sym:null,side:null,user:false,res:{},busy:false,chains:{},inst:{},tmr:0,qt:0};
 const OB=[{b:'0',name:'0 days',long:'expires today'},{b:'12',name:'1–2 days',long:'expires in 1–2 trading days'}];
 const okey=(sym,side,b)=>sym+':'+side+':'+b;
@@ -890,17 +891,20 @@ function optPlan(c,side){
   const t2=far[1]||null;
   const dS=Math.abs(p-stop.v),dT=Math.abs(t1.v-p);
   return{p,stop,t1,t2,dS,dT,rr:dS?dT/dS:0,hard:p-dir*(dS+atr*.1)}}
-function grade(r,side,pl){const sp=r.ask-r.bid,up=r.d*pl.dT+.5*(r.g||0)*pl.dT*pl.dT,dn=Math.max(.01,r.d*pl.dS-.5*(r.g||0)*pl.dS*pl.dS);const rr=up/dn;
-  const g={prem:r.ask>0&&r.ask<=GATE.prem,delta:r.d>=GATE.dlo&&r.d<=GATE.dhi,spread:sp>=0&&sp<(side==='c'?GATE.spc:GATE.spp),rr:rr>=GATE.rr};
-  return Object.assign({},r,{sp,rr,up:up*100,dn:dn*100,g,pass:Object.values(g).filter(Boolean).length})}
+function grade(r,side,pl,far){const sp=r.ask-r.bid,up=r.d*pl.dT+.5*(r.g||0)*pl.dT*pl.dT,dn=Math.max(.01,r.d*pl.dS-.5*(r.g||0)*pl.dS*pl.dS);const rr=up/dn;
+  const g={prem:r.ask>0&&r.ask<=GATE.prem,delta:r.d>=(far?GATE.dfar:GATE.dlo)&&r.d<=GATE.dhi,spread:sp>=0&&sp<(side==='c'?GATE.spc:GATE.spp),rr:rr>=GATE.rr};
+  return Object.assign({},r,{far:!!far,sp,rr,up:up*100,dn:dn*100,g,pass:Object.values(g).filter(Boolean).length})}
 function optBest(rows){const ok=rows.filter(r=>r.pass===4).sort((a,b)=>Math.abs(a.d-.4)-Math.abs(b.d-.4));if(ok.length)return{r:ok[0],all:true};const near=rows.slice().sort((a,b)=>b.pass-a.pass||Math.abs(a.d-.4)-Math.abs(b.d-.4));return near.length?{r:near[0],all:false}:null}
-function optGraded(sym,side,b){const c=C(sym);if(!c)return null;const pl=optPlan(c,side);
-  if(b!=null){const res=ores(okey(sym,side,b));if(!res||!res.rows)return null;return{pl,res,b,rows:res.rows.filter(r=>otmOK(r,side,c.price)).map(r=>grade(r,side,pl))}}
+function optGraded(sym,side,b,far){const c=C(sym);if(!c)return null;const pl=optPlan(c,side);
+  if(b!=null){const res=ores(okey(sym,side,b));if(!res||!res.rows)return null;return{pl,res,b,far:!!far,rows:res.rows.filter(r=>otmOK(r,side,c.price)).map(r=>grade(r,side,pl,far))}}
+  /* order: same-day, next 1–2 days, then each again allowing further strikes */
   const all=OB.map(o=>optGraded(sym,side,o.b)).filter(Boolean);if(!all.length)return null;
-  return all.find(x=>x.rows.some(r=>r.pass===4))||all[0]}
+  const ok=all.find(x=>x.rows.some(r=>r.pass===4));if(ok)return ok;
+  const fa=OB.map(o=>optGraded(sym,side,o.b,true)).filter(Boolean).find(x=>x.rows.some(r=>r.pass===4));return fa||all[0]}
 const conName=(sym,side,r)=>sym+' '+mmdd(r.exp)+' '+(+r.k)+(side==='c'?'C':'P');
-const failTxt=(r,side)=>[!r.g.prem&&'ask $'+r.ask.toFixed(2)+' is over $'+GATE.prem.toFixed(2),!r.g.delta&&'delta '+r.d.toFixed(2)+' is outside '+GATE.dlo.toFixed(2)+'–'+GATE.dhi.toFixed(2),!r.g.spread&&'spread $'+r.sp.toFixed(2)+' is too wide (max $'+(side==='c'?GATE.spc:GATE.spp).toFixed(2)+')',!r.g.rr&&'reward:risk '+r.rr.toFixed(2)+':1 is under '+GATE.rr+':1'].filter(Boolean).join('; ');
-function optLine(sym,side){const x=optGraded(sym,side);if(!x)return'';const b=optBest(x.rows);if(!b)return'';return '<span class="oline '+(b.all?'ok':'no')+'">'+(b.all?'✓ '+esc(conName(sym,side,b.r))+' at $'+b.r.ask.toFixed(2)+' passes all 4 gates':'✕ No contract passes all 4 gates (closest: '+esc(conName(sym,side,b.r))+')')+'</span>'}
+const farNote=r=>r&&r.far&&r.d<GATE.dlo?' (further strike, Δ '+r.d.toFixed(2)+')':'';
+const failTxt=(r,side)=>[!r.g.prem&&'ask $'+r.ask.toFixed(2)+' is over $'+GATE.prem.toFixed(2),!r.g.delta&&'delta '+r.d.toFixed(2)+' is outside '+(r.far?GATE.dfar:GATE.dlo).toFixed(2)+'–'+GATE.dhi.toFixed(2),!r.g.spread&&'spread $'+r.sp.toFixed(2)+' is too wide (max $'+(side==='c'?GATE.spc:GATE.spp).toFixed(2)+')',!r.g.rr&&'reward:risk '+r.rr.toFixed(2)+':1 is under '+GATE.rr+':1'].filter(Boolean).join('; ');
+function optLine(sym,side){const x=optGraded(sym,side);if(!x)return'';const b=optBest(x.rows);if(!b)return'';return '<span class="oline '+(b.all?'ok':'no')+'">'+(b.all?'✓ '+esc(conName(sym,side,b.r))+' at $'+b.r.ask.toFixed(2)+' passes all 4 gates'+esc(farNote(b.r)):'✕ No contract passes all 4 gates (closest: '+esc(conName(sym,side,b.r))+')')+'</span>'}
 function drawOpt(){
   const c=CUR,sym=SYM;if(OPT.sym!==sym){OPT.sym=sym;OPT.user=false}
   if(!OPT.user)OPT.side=autoSide(c);const side=OPT.side;
@@ -916,8 +920,9 @@ function drawOpt(){
     if(!res)body='<div class="empty">'+(LIVE?(OPT.busy?'Checking '+sym+' '+lbl+'…':'Press “Check contracts” to look up '+sym+' '+lbl+'.'):'Open this board in Claude to check '+sym+' '+lbl+(o.b==='12'?' (the snapshot has a sample for QQQ puts).':'.'))+'</div>';
     else if(res.none)body='<div class="empty">'+esc(res.none)+'</div>';
     else if(res.err)body='<div class="empty">'+esc(res.err)+'</div>';
-    else{const rows=res.rows.filter(r=>otmOK(r,side,(C(sym)||{}).price)).map(r=>grade(r,side,pl)).sort((a,b)=>side==='c'?a.k-b.k:b.k-a.k),b=optBest(rows);
-      body=(b?'<div class="obest '+(b.all?'ok':'no')+'"><b>'+(b.all?'Best fit: ':'Closest: ')+esc(conName(sym,side,b.r))+'</b> · ask $'+b.r.ask.toFixed(2)+' · Δ '+b.r.d.toFixed(2)+' · spread $'+b.r.sp.toFixed(2)+' · R:R '+b.r.rr.toFixed(1)+':1<br><span class="small">'+(b.all?'Passes all 4 gates. Rough per contract: about +$'+Math.round(b.r.up)+' at the target, −$'+Math.round(b.r.dn)+' at the stop.':'Fails: '+esc(failTxt(b.r,side))+'.')+'</span></div>':'')+
+    else{const raw=res.rows.filter(r=>otmOK(r,side,(C(sym)||{}).price)).sort((a,b)=>side==='c'?a.k-b.k:b.k-a.k);let rows=raw.map(r=>grade(r,side,pl)),b=optBest(rows);
+      if(b&&!b.all){const fr=raw.map(r=>grade(r,side,pl,true)),fb=optBest(fr);if(fb&&fb.all){rows=fr;b=fb}}
+      body=(b?'<div class="obest '+(b.all?'ok':'no')+'"><b>'+(b.all?(b.r.far&&b.r.d<GATE.dlo?'Further-strike fit: ':'Best fit: '):'Closest: ')+esc(conName(sym,side,b.r))+'</b> · ask $'+b.r.ask.toFixed(2)+' · Δ '+b.r.d.toFixed(2)+' · spread $'+b.r.sp.toFixed(2)+' · R:R '+b.r.rr.toFixed(1)+':1<br><span class="small">'+(b.all?'Passes all 4 gates'+(b.r.far&&b.r.d<GATE.dlo?' with the further-strike delta floor of '+GATE.dfar.toFixed(2)+' (cheaper, needs a bigger move)':'')+'. Rough per contract: about +$'+Math.round(b.r.up)+' at the target, −$'+Math.round(b.r.dn)+' at the stop.':'Fails: '+esc(failTxt(b.r,side))+'.')+'</span></div>':'')+
         '<details class="opdet"><summary>All '+rows.length+' strikes</summary><div class="optwrap"><table class="optbl"><thead><tr><th>Contract</th><th>Ask</th><th>Δ</th><th>Spread</th><th>R:R</th><th>Gates</th></tr></thead><tbody>'+rows.map(r=>'<tr'+(b&&r===b.r?' class="best"':'')+'><td>'+(+r.k)+(side==='c'?'C':'P')+' <span class="soft">'+mmdd(r.exp)+'</span></td>'+cell(r.g.prem,'$'+r.ask.toFixed(2))+cell(r.g.delta,r.d.toFixed(2))+cell(r.g.spread,'$'+r.sp.toFixed(2))+cell(r.g.rr,r.rr.toFixed(1))+'<td><span class="gp g'+r.pass+'">'+r.pass+'/4</span></td></tr>').join('')+'</tbody></table></div></details>'}
     return '<div class="opsec"><h3>'+o.name+' <span class="small soft">'+(res&&res.exp?'exp '+esc(dayName(res.exp)):o.long)+'</span></h3>'+body+'</div>'}).join('');
 }
@@ -932,11 +937,12 @@ async function runOpt(){
     try{const exps=expsFor(sym,ch,o.b);if(!exps.length){OPT.res[key]={none:o.b==='0'?(pt().min>=765&&ch.exps.includes(pt().ymd)?'Past 12:45: no new same-day trades.':'No '+sym+' contracts expire today.'):'No '+sym+' expiry 1–2 trading days out.'};continue}
       const st=stepFor(sym,c.price);let got=null;
       for(const exp of exps){const ik=key+':'+exp;let insts=OPT.inst[ik];
-        if(!insts){const base=side==='c'?Math.floor(c.price/st)*st+st:Math.ceil(c.price/st)*st-st,ks=[];for(let j=0;j<8;j++)ks.push(+(base+(side==='c'?1:-1)*j*st).toFixed(2));
+        if(!insts){const base=side==='c'?Math.floor(c.price/st)*st+st:Math.ceil(c.price/st)*st-st,ks=[];for(let j=0;j<12;j++)ks.push(+(base+(side==='c'?1:-1)*j*st).toFixed(2));
           const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:exp,type:side==='c'?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
           insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(i=>i.state==='active'&&i.tradability==='tradable');OPT.inst[ik]=insts}
         if(!insts.length)continue;const q=await quoteRows(insts),pl=optPlan(c,side),pass=q.rows.map(r=>grade(r,side,pl)).some(r=>r.pass===4);
-        if(!got||pass)got={exp,rows:q.rows,asof:q.asof,src:'live',ids:insts};if(pass)break}
+        if(pass){got={exp,rows:q.rows,asof:q.asof,src:'live',ids:insts};break}
+        got=got?{exp:got.exp,rows:got.rows.concat(q.rows),asof:got.asof,src:'live',ids:got.ids.concat(insts)}:{exp,rows:q.rows,asof:q.asof,src:'live',ids:insts}}
       OPT.res[key]=got||{err:'Robinhood returned no contracts near '+f2(c.price)+'.'}}
     catch(e){OPT.res[key]={err:'Robinhood didn\'t answer ('+(e&&e.message||'error')+'). Try “Check contracts” again.'}}
     drawOpt()}
@@ -949,7 +955,7 @@ $('opgo').addEventListener('click',()=>{const k=SYM+':'+OPT.side+':';Object.keys
 setInterval(refreshOptQuotes,30000);
 
 
-function optCtx(){const x=optGraded(SYM,OPT.side);if(!x)return null;const b=optBest(x.rows);return{sym:SYM,expiry_bucket:x.b==='0'?'0 days':'1-2 days',side:OPT.side==='c'?'calls':'puts',stop:+x.pl.stop.v.toFixed(2),stop_level:x.pl.stop.name,target:+x.pl.t1.v.toFixed(2),target_level:x.pl.t1.name,chart_rr:+x.pl.rr.toFixed(1),best:b&&{contract:conName(SYM,OPT.side,b.r),ask:b.r.ask,delta:+b.r.d.toFixed(2),spread:+b.r.sp.toFixed(2),rr:+b.r.rr.toFixed(1),passes_all_gates:b.all,fails:b.all?null:failTxt(b.r,OPT.side)}}}
+function optCtx(){const x=optGraded(SYM,OPT.side);if(!x)return null;const b=optBest(x.rows);return{sym:SYM,expiry_bucket:x.b==='0'?'0 days':'1-2 days',further_strikes:!!x.far,side:OPT.side==='c'?'calls':'puts',stop:+x.pl.stop.v.toFixed(2),stop_level:x.pl.stop.name,target:+x.pl.t1.v.toFixed(2),target_level:x.pl.t1.name,chart_rr:+x.pl.rr.toFixed(1),best:b&&{contract:conName(SYM,OPT.side,b.r),ask:b.r.ask,delta:+b.r.d.toFixed(2),spread:+b.r.sp.toFixed(2),rr:+b.r.rr.toFixed(1),passes_all_gates:b.all,fails:b.all?null:failTxt(b.r,OPT.side)}}}
 
 /* ---------- swing ideas: a 1–2 week contract with take-profit and stop (analysis only: never places orders) ---------- */
 const SWO={res:{},busy:false,tmr:0};
@@ -1029,7 +1035,7 @@ function goState(sym){
   /* 6. contract (only the chart symbol is looked up) */
   let con=null,conTxt;
   if(side){const x=sym===SYM&&OPT.side===side?optGraded(sym,side):null,b=x&&optBest(x.rows);
-    if(b&&b.all){con={name:conName(sym,side,b.r),r:b.r,pl:x.pl};conTxt='Contract '+con.name+' $'+b.r.ask.toFixed(2)}
+    if(b&&b.all){con={name:conName(sym,side,b.r),r:b.r,pl:x.pl};conTxt='Contract '+con.name+' $'+b.r.ask.toFixed(2)+farNote(b.r)}
     else if(b)conTxt='No contract passes (closest '+conName(sym,side,b.r)+')';
     else if(sym!==SYM)conTxt='Open '+sym+' to check contracts';
     else if(OPT.side!==side)conTxt='Contract check is set to '+(OPT.side==='c'?'calls':'puts');
@@ -1046,8 +1052,8 @@ function goState(sym){
   if(!out.why.length){
     out.verdict=side==='c'?'calls':'puts';out.con=con;
     const half=tideOk===false||ecoHeavy,pl=con.pl,u=sym==='SPX'?' pts':'';out.half=half;
-    out.head=(side==='c'?'CALLS':'PUTS')+': '+con.name;
-    out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+' · '+(half?'half size':'full size')+(half?(ecoHeavy?' (heavy news day)':' (tide is against you)'):'')+' · stop if a 5-min bar closes '+(side==='c'?'below ':'above ')+f2(pl.stop.v)+' ('+pl.stop.name+') or '+sym+' hits '+f2(pl.hard)+' · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
+    out.head=(side==='c'?'CALLS':'PUTS')+': '+con.name;out.far=!!farNote(con.r);
+    out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+(out.far?' (further strike: cheaper, needs a bigger move)':'')+' · '+(half?'half size':'full size')+(half?(ecoHeavy?' (heavy news day)':' (tide is against you)'):'')+' · stop if a 5-min bar closes '+(side==='c'?'below ':'above ')+f2(pl.stop.v)+' ('+pl.stop.name+') or '+sym+' hits '+f2(pl.hard)+' · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
   }else{out.head='WAIT';out.sub=out.why[0].charAt(0).toUpperCase()+out.why[0].slice(1)+(out.why.length>1?' · also: '+out.why.slice(1).join(' · '):'');
     /* only your daily limit stands in the way: keep the board's call for the alert log (no chime, no tracker) */
     if(gwhy&&side&&con&&out.why.every(w=>w===gwhy)){out.shadow={limit:/profit stop/.test(gwhy)?'profit stop':'loss limit'};out.con=con;out.half=tideOk===false||ecoHeavy;
