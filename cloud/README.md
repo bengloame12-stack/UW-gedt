@@ -85,6 +85,9 @@ All times are PT.
   the board can call a trade, so most runs need about 12 small calls.
 - Watchlist stocks, short data and swing ideas are left out because they never raise an
   alert.
+- The daily loss limit and profit stop add up realized P&L across all your Robinhood accounts
+  (the desk's default, "All accounts"), so each run also asks for `get_realized_pnl` once per
+  account for the day and the week.
 - Today's best realized P&L is kept in a hidden `state-YYYY-MM-DD` row of the alert log, so
   the profit stop stays right between runs. The desk also picks it up when you open it.
 - `--force` runs outside market hours (testing only). `--eval "js"` runs code in the page

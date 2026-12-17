@@ -274,7 +274,7 @@ body.focus .optile .obest{padding:6px 10px}
       <p class="small opplan" id="opplan"></p>
       <div id="opsecs"></div>
       <div class="small soft opshort" style="margin-top:6px">Short view. Turn Focus off for the plan, the gates and every strike.</div>
-      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $4.50 · delta 0.22–0.50 · spread under $0.22 calls / $0.27 puts · reward:risk ≥ 1.25:1 from the stop (nearest level behind price) to the target (next level ahead). Analysis only: this board never places orders.</div>
+      <div class="small soft opgates" style="margin-top:8px">Your gates: ask ≤ $4.50 · delta 0.22–0.50 · spread under $0.22 calls / $0.27 puts · reward:risk ≥ 1.25:1 from the stop (just past the nearest level behind price, ⅕ to ⅖ of a day’s range away, counted on a 5-minute close) to the target (the first level ahead at least 3/10 of a day’s range away). Analysis only: this board never places orders.</div>
     </section>
   </div>
 </div>
@@ -722,18 +722,29 @@ const okey=(sym,side,b)=>sym+':'+side+':'+b;
 function ores(key){const r=OPT.res[key];if(!r)return undefined;if(LIVE&&r.src==='snap')return undefined;if(r.exp&&r.exp<pt().ymd)return undefined;return r}
 if(S.opt)OPT.res[S.opt.sym+':'+S.opt.side+':12']={exp:S.opt.exp,asof:new Date(S.opt.asof),src:'snap',rows:S.opt.rows.map(r=>({k:r[0],bid:r[1],ask:r[2],mark:r[3],d:Math.abs(r[4]),g:r[5],vol:r[6],oi:r[7],exp:S.opt.exp}))};
 function autoSide(c){if(!c)return'c';if(c.open.c&&!c.open.p)return'c';if(c.open.p&&!c.open.c)return'p';if(c.ps>c.cs)return'p';if(c.cs>c.ps)return'c';return c.price>=c.lv.vwap?'c':'p'}
+/* stop and target (Dec 17):
+   - stop: just past the nearest level behind price (a small buffer so a quick poke through doesn't count),
+     never closer than 1/5 of a day's range and never farther than 2/5;
+   - target: the first level ahead at least 3/10 of a day's range away (closer levels are speed bumps, not targets),
+     else half a day's range; support trendlines are never call targets and resistance trendlines never put targets;
+   - the stop counts on a 5-minute CLOSE beyond it (see alResolve), or right away if price runs well past it (hard). */
 function optPlan(c,side){
   const lv=c.lv,n=c.today.length,L=[];const add=(name,v)=>{if(v!=null&&isFinite(v))L.push({name,v})};
   add('VWAP',lv.vwap);add('day high',lv.dH);add('day low',lv.dL);add('first-15 high',lv.orH);add('first-15 low',lv.orL);add('prior-day high',lv.pH);add('prior-day low',lv.pL);add('prev close',lv.prevClose);add('today\'s open',lv.open);
   if(c.res)add('resistance trendline',c.res.at(n-1));if(c.sup)add('support trendline',c.sup.at(n-1));
-  const p=c.price,gap=p*.0006,d=dcalc(c.sym),atr=d?d.atr:p*.012;
+  const p=c.price,gap=p*.0006,d=dcalc(c.sym),atr=d?d.atr:p*.012,bull=side==='c',dir=bull?1:-1;
+  const fits=(x,role)=>/support trendline/.test(x.name)?bull===(role==='behind'):/resistance trendline/.test(x.name)?bull===(role==='ahead'):true;
   const up=L.filter(x=>x.v>p+gap).sort((a,b)=>a.v-b.v),dn=L.filter(x=>x.v<p-gap).sort((a,b)=>b.v-a.v);
-  const ahead=side==='c'?up:dn,behind=side==='c'?dn:up;
-  const stop=behind[0]||{name:'¼ of a day\'s range',v:p+(side==='c'?-1:1)*atr*.25};
-  const t1=ahead[0]||{name:'½ of a day\'s range',v:p+(side==='c'?1:-1)*atr*.5};
-  const t2=ahead[1]||null;
+  const ahead=(bull?up:dn).filter(x=>fits(x,'ahead')),behind=(bull?dn:up).filter(x=>fits(x,'behind'));
+  const minS=atr*.2,maxS=atr*.4,buf=atr*.05,lvB=behind[0];let stop;
+  if(lvB){const dl=Math.abs(p-lvB.v)+buf;
+    stop=dl<minS?{name:'⅕ of a day\'s range',v:p-dir*minS}:dl>maxS?{name:'⅖ of a day\'s range',v:p-dir*maxS}:{name:'just past '+lvB.name,v:p-dir*dl}}
+  else stop={name:'¼ of a day\'s range',v:p-dir*atr*.25};
+  const far=ahead.filter(x=>Math.abs(x.v-p)>=atr*.3);
+  const t1=far[0]||{name:'½ of a day\'s range',v:p+dir*atr*.5};
+  const t2=far[1]||null;
   const dS=Math.abs(p-stop.v),dT=Math.abs(t1.v-p);
-  return{p,stop,t1,t2,dS,dT,rr:dS?dT/dS:0}}
+  return{p,stop,t1,t2,dS,dT,rr:dS?dT/dS:0,hard:p-dir*(dS+atr*.1)}}
 function grade(r,side,pl){const sp=r.ask-r.bid,up=r.d*pl.dT+.5*(r.g||0)*pl.dT*pl.dT,dn=Math.max(.01,r.d*pl.dS-.5*(r.g||0)*pl.dS*pl.dS);const rr=up/dn;
   const g={prem:r.ask>0&&r.ask<=GATE.prem,delta:r.d>=GATE.dlo&&r.d<=GATE.dhi,spread:sp>=0&&sp<(side==='c'?GATE.spc:GATE.spp),rr:rr>=GATE.rr};
   return Object.assign({},r,{sp,rr,up:up*100,dn:dn*100,g,pass:Object.values(g).filter(Boolean).length})}
@@ -891,7 +902,7 @@ function goState(sym){
     out.verdict=side==='c'?'calls':'puts';out.con=con;
     const half=tideOk===false||ecoHeavy,pl=con.pl,u=sym==='SPX'?' pts':'';out.half=half;
     out.head=(side==='c'?'CALLS':'PUTS')+': '+con.name;
-    out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+' · '+(half?'half size':'full size')+(half?(ecoHeavy?' (heavy news day)':' (tide is against you)'):'')+' · stop if '+sym+' '+(side==='c'?'falls to ':'rises to ')+f2(pl.stop.v)+' ('+pl.stop.name+') · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
+    out.sub='Ask $'+con.r.ask.toFixed(2)+' · Δ '+con.r.d.toFixed(2)+' · '+(half?'half size':'full size')+(half?(ecoHeavy?' (heavy news day)':' (tide is against you)'):'')+' · stop if a 5-min bar closes '+(side==='c'?'below ':'above ')+f2(pl.stop.v)+' ('+pl.stop.name+') or '+sym+' hits '+f2(pl.hard)+' · target '+f2(pl.t1.v)+' ('+pl.t1.name+') · out by 12:45';
   }else{out.head='WAIT';out.sub=out.why[0].charAt(0).toUpperCase()+out.why[0].slice(1)+(out.why.length>1?' · also: '+out.why.slice(1).join(' · '):'');
     /* only your daily limit stands in the way: keep the board's call for the alert log (no chime, no tracker) */
     if(gwhy&&side&&con&&out.why.every(w=>w===gwhy)){out.shadow={limit:/profit stop/.test(gwhy)?'profit stop':'loss limit'};out.con=con;out.half=tideOk===false||ecoHeavy;
@@ -937,23 +948,27 @@ function drawGuard(){const t=$('guardtxt');if(!t)return;
   const d=GUARD.day,left=GUARD.max+d,cls=left<=0?'over':left<=75?'near':'';
   t.innerHTML='Today: realized <b class="num '+(d<0?'down':d>0?'up':'')+'">'+usd0(d)+'</b> on options · '+GUARD.n+' closing trade'+(GUARD.n===1?'':'s')+' · <span class="'+cls+'">'+(left<=0?'Max loss of $'+GUARD.max+' reached: no new trades':'$'+Math.round(left)+' left before the $'+GUARD.max+' max loss')+'</span>'+(GUARD.asof?' <span class="soft small">· '+tPT(GUARD.asof)+'</span>':'')}
 async function gCall(tool,args){const r=await MCP.callTool('Robinhood',tool,args);return PAY(r)}
+/* the daily limit counts every options account by default ("All accounts"), so losses in any account count */
 async function guardLoad(){if(!MCP||!GUARD.acct)return;
-  try{const tz='America/Los_Angeles',a={account_number:GUARD.acct,asset_classes:['option'],timezone:tz};
-    const p=await gCall('get_realized_pnl',Object.assign({span:'day'},a)),d=p&&p.data;
-    if(!d)throw new Error('no answer');GUARD.day=+(d.total_returns||0);GUARD.n=(d.data_points||[]).reduce((s,x)=>s+(+x.number_of_trades||0),0);GUARD.asof=new Date();GUARD.err=null;
-    const w=await gCall('get_realized_pnl',Object.assign({span:'week'},a)),wd=w&&w.data;
-    if(wd){const mon=weekStart();const pts=(wd.data_points||[]).filter(x=>pt(new Date(x.start_time)).ymd>=mon);GUARD.week=pts.reduce((s,x)=>s+(+x.realized_gain||0),0);GUARD.wn=pts.reduce((s,x)=>s+(+x.number_of_trades||0),0)}}
+  try{const tz='America/Los_Angeles',nums=GUARD.acct==='all'?GUARD.accts.map(a=>a.account_number):[GUARD.acct];
+    const one=async num=>{const a={account_number:num,asset_classes:['option'],timezone:tz};
+      const p=await gCall('get_realized_pnl',Object.assign({span:'day'},a)),d=p&&p.data;if(!d)throw new Error('no answer');
+      const w=await gCall('get_realized_pnl',Object.assign({span:'week'},a)),wd=w&&w.data;return{d,wd}};
+    const rs=await Promise.all(nums.map(one));const mon=weekStart();let day=0,n=0,wk=0,wn=0,wok=false;
+    rs.forEach(({d,wd})=>{day+=+(d.total_returns||0);n+=(d.data_points||[]).reduce((s,x)=>s+(+x.number_of_trades||0),0);
+      if(wd){wok=true;const pts=(wd.data_points||[]).filter(x=>pt(new Date(x.start_time)).ymd>=mon);wk+=pts.reduce((s,x)=>s+(+x.realized_gain||0),0);wn+=pts.reduce((s,x)=>s+(+x.number_of_trades||0),0)}});
+    GUARD.day=day;GUARD.n=n;GUARD.asof=new Date();GUARD.err=null;if(wok){GUARD.week=wk;GUARD.wn=wn}}
   catch(e){GUARD.err='Robinhood didn\'t return today\'s P&L ('+(e&&e.message||'error')+')'}
   drawGuard();drawGo();drawScore()}
 async function guardStart(){if(GUARD.started||!MCP)return;GUARD.started=true;drawGuard();
   try{const p=await gCall('get_accounts',{}),list=((p&&p.data&&p.data.accounts)||[]).filter(a=>a.state==='active'&&!a.deactivated&&a.option_level);
     if(!list.length)throw new Error('no options account found');
-    GUARD.accts=list;const saved=LS.get('tdesk.acct.v3',null),def=list.find(a=>a.account_number===saved)||list.find(a=>a.is_default)||list[0];GUARD.acct=def.account_number;
-    $('acct').innerHTML=list.map(a=>'<option value="'+esc(a.account_number)+'"'+(a===def?' selected':'')+'>'+esc(a.nickname||a.brokerage_account_type||a.type)+' ••'+esc(a.account_number.slice(-4))+'</option>').join('');
+    GUARD.accts=list;const saved=LS.get('tdesk.acct.v4','all'),def=saved==='all'?null:list.find(a=>a.account_number===saved)||null;GUARD.acct=def?def.account_number:'all';
+    $('acct').innerHTML='<option value="all"'+(def?'':' selected')+'>All accounts</option>'+list.map(a=>'<option value="'+esc(a.account_number)+'"'+(a===def?' selected':'')+'>'+esc(a.nickname||a.brokerage_account_type||a.type)+' ••'+esc(a.account_number.slice(-4))+'</option>').join('');
     $('acctwrap').hidden=list.length<2}
   catch(e){GUARD.err='couldn\'t load your accounts ('+(e&&e.message||'error')+')';drawGuard();return}
   guardLoad();setInterval(()=>{if(document.visibilityState==='visible')guardLoad()},60000)}
-$('acct').addEventListener('change',e=>{GUARD.acct=e.target.value;LS.set('tdesk.acct.v3',GUARD.acct);GUARD.day=null;GUARD.week=null;drawGuard();guardLoad()});
+$('acct').addEventListener('change',e=>{GUARD.acct=e.target.value;LS.set('tdesk.acct.v4',GUARD.acct);GUARD.day=null;GUARD.week=null;drawGuard();guardLoad()});
 setInterval(()=>{if(MCP&&!GUARD.started)guardStart()},2000);
 function weekStart(){const n=pt(),d=new Date(n.ymd+'T12:00:00Z'),w=d.getUTCDay();d.setUTCDate(d.getUTCDate()-((w+6)%7));return d.toISOString().slice(0,10)}
 
@@ -1066,16 +1081,20 @@ function alSave(id,data){if(!AL.db||AL.busy.has(id))return;AL.busy.add(id);
 function logAlert(g){if(!g.con||!LIVE)return;const src=g.con.r&&g.con.r.exp;if(!src||src<pt().ymd)return;const n=pt(),pl=g.con.pl,r=g.con.r,id=alId(n.ymd,g.con.name)+(g.shadow?'_lim':'');
   if(AL.rows.some(x=>x.id===id))return;
   const row={ts:Date.now(),d:n.ymd,m:n.min,sym:g.sym,side:g.side,con:g.con.name,ask:+r.ask.toFixed(2),delta:+r.d.toFixed(2),px:+g.c.price.toFixed(2),
-    stop:+pl.stop.v.toFixed(2),stopName:pl.stop.name,tgt:+pl.t1.v.toFixed(2),tgtName:pl.t1.name,size:g.half!=null?(g.half?'half':'full'):/half size/.test(g.sub)?'half':'full',
+    stop:+pl.stop.v.toFixed(2),stopName:pl.stop.name,hard:+pl.hard.toFixed(2),tgt:+pl.t1.v.toFixed(2),tgtName:pl.t1.name,size:g.half!=null?(g.half?'half':'full'):/half size/.test(g.sub)?'half':'full',
     why:g.chips.map(k=>k.t).join(' · ').slice(0,400),status:'open',oid:r.id||null,hiPx:+g.c.price.toFixed(2),hiM:n.min,hiOpt:+r.ask.toFixed(2)};if(g.shadow)row.blocked=g.shadow.limit;
   AL.rows.unshift(Object.assign({id},row));drawAlerts();alSave(id,row)}
 /* settle open alerts against price: target, stop, or the 12:45 exit; track how far each one ran in your favor first */
 const alBetter=(x,P)=>x.side==='c'?P>x.hiPx:P<x.hiPx;
 async function alResolve(){if(!AL.ready||!LIVE)return;const n=pt(),dirty=new Set(),open=AL.rows.filter(x=>x.status==='open');
   open.forEach(x=>{if(x.d<n.ymd)return;const c=C(x.sym);if(!c||!c.isToday)return;if(x.hiPx==null){x.hiPx=x.px;x.hiM=x.m}
-    const bull=x.side==='c',bars=(BARS[x.sym]||[]).filter(b=>b.ymd===x.d&&b.m>x.m&&b.m<n.min).sort((p,q)=>p.m-q.m).map(b=>({h:b.h,l:b.l,m:b.m})).concat([{h:c.price,l:c.price,m:n.min,live:1}]);
+    const bull=x.side==='c',bars=(BARS[x.sym]||[]).filter(b=>b.ymd===x.d&&b.m>x.m&&b.m<n.min).sort((p,q)=>p.m-q.m).map(b=>({h:b.h,l:b.l,c:b.c,m:b.m})).concat([{h:c.price,l:c.price,c:c.price,m:n.min,live:1}]);
+    /* stop: a finished 5-minute bar CLOSING beyond the stop (wicks don't count), or the live price running well past it (hard);
+       alerts saved before Dec 17 have no hard stop and keep the old touch rule */
+    const old=x.hard==null;
     for(const k of bars){if(k.m>=765&&!k.live)break;
-      if(bull?k.l<=x.stop:k.h>=x.stop){x._end={st:'stop',m:k.m,px:x.stop};break}
+      const hit=old?(bull?k.l<=x.stop:k.h>=x.stop):k.live?(bull?k.l<=x.hard:k.h>=x.hard):(bull?k.c<x.stop:k.c>x.stop);
+      if(hit){x._end={st:'stop',m:k.m,px:old?x.stop:k.c};break}
       const v=bull?k.h:k.l;if(alBetter(x,v)){x.hiPx=+v.toFixed(2);x.hiM=k.m;dirty.add(x.id)}
       if(bull?k.h>=x.tgt:k.l<=x.tgt){x._end={st:'target',m:k.m,px:x.tgt};break}}});
   const ids=[...new Set(open.filter(x=>x.d===n.ymd&&x.oid).map(x=>x.oid))];
