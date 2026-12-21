@@ -1019,6 +1019,7 @@ function goState(sym){
   if(LIVE&&!mktOpen(n))sess=n.min<390&&n.wd!=='Sat'&&n.wd!=='Sun'?'pre-market: the market opens at 6:30 AM':'market is closed';
   else if(LIVE&&!c.isToday)sess='waiting for today\'s first 5-minute bars';
   else if(m>=765)sess='past the 12:45 exit: no new trades today';
+  else if(m>=755)sess='after 12:35: too close to the 12:45 exit for a new trade';
   /* 2. checklist */
   const side=c.cs>=3&&c.cs>=c.ps?'c':c.ps>=3?'p':null;out.side=side;
   const best=Math.max(c.cs,c.ps);
@@ -1100,7 +1101,7 @@ function drawGuard(){const t=$('guardtxt');if(!t)return;
   t.innerHTML='Today: realized <b class="num '+(d<0?'down':d>0?'up':'')+'">'+usd0(d)+'</b> on options · '+GUARD.n+' closing trade'+(GUARD.n===1?'':'s')+' · <span class="'+cls+'">'+(left<=0?'Max loss of $'+GUARD.max+' reached: no new trades':'$'+Math.round(left)+' left before the $'+GUARD.max+' max loss')+'</span>'+(GUARD.asof?' <span class="soft small">· '+tPT(GUARD.asof)+'</span>':'')}
 async function gCall(tool,args){const r=await MCP.callTool('Robinhood',tool,args);return PAY(r)}
 /* the daily limit counts every options account by default ("All accounts"), so losses in any account count */
-async function guardLoad(){if(!MCP||!GUARD.acct)return;
+async function guardLoad(){if(!MCP||!GUARD.acct)return;GUARD.tried=Date.now();
   try{const tz='America/Los_Angeles',nums=GUARD.acct==='all'?GUARD.accts.map(a=>a.account_number):[GUARD.acct];
     const one=async num=>{const a={account_number:num,asset_classes:['option'],timezone:tz};
       const p=await gCall('get_realized_pnl',Object.assign({span:'day'},a)),d=p&&p.data;if(!d)throw new Error('no answer');
@@ -1118,7 +1119,7 @@ async function guardStart(){if(GUARD.started||!MCP)return;GUARD.started=true;dra
     $('acct').innerHTML='<option value="all"'+(def?'':' selected')+'>All accounts</option>'+list.map(a=>'<option value="'+esc(a.account_number)+'"'+(a===def?' selected':'')+'>'+esc(a.nickname||a.brokerage_account_type||a.type)+' ••'+esc(a.account_number.slice(-4))+'</option>').join('');
     $('acctwrap').hidden=list.length<2}
   catch(e){GUARD.err='couldn\'t load your accounts ('+(e&&e.message||'error')+')';drawGuard();return}
-  guardLoad();setInterval(()=>{if(document.visibilityState==='visible')guardLoad()},60000)}
+  guardLoad();setInterval(guardLoad,60000)}
 $('acct').addEventListener('change',e=>{GUARD.acct=e.target.value;LS.set('tdesk.acct.v4',GUARD.acct);GUARD.day=null;GUARD.week=null;drawGuard();guardLoad()});
 setInterval(()=>{if(MCP&&!GUARD.started)guardStart()},2000);
 function weekStart(){const n=pt(),d=new Date(n.ymd+'T12:00:00Z'),w=d.getUTCDay();d.setUTCDate(d.getUTCDate()-((w+6)%7));return d.toISOString().slice(0,10)}
@@ -1137,6 +1138,8 @@ function alertGo(g){setTimeout(()=>{const el=$('gobar');el.classList.remove('fla
 let TRADE=LS.get('tdesk.trade.v3',null);if(TRADE&&TRADE.d!==pt().ymd)TRADE=null;
 function logResult(t){const L=LS.get('tdesk.log.v3',[]);L.push({d:t.d,sym:t.sym,con:t.con,res:t.status,m:t.m});LS.set('tdesk.log.v3',L.slice(-200))}
 function onVerdict(g){if(!LIVE||g.sym!==SYM)return;const n=pt();
+  /* never alert on a stale P&L: refresh first (at most every 30 s), then the board re-checks */
+  if(g.con&&(g.verdict!=='wait'||g.shadow)&&GUARD.acct&&(!GUARD.asof||Date.now()-GUARD.asof>120000)&&!(Date.now()-(GUARD.tried||0)<30000)){guardLoad();return}
   if(g.verdict!=='wait'&&g.con){const key=n.ymd+':'+g.con.name,seen=LS.get('tdesk.alerted.v3',[]);
     if(!seen.includes(key)){LS.set('tdesk.alerted.v3',seen.concat(key).slice(-50));alertGo(g);if(typeof logAlert==='function')logAlert(g);
       if(!TRADE||TRADE.status!=='open'){TRADE={d:n.ymd,m:n.min,sym:g.sym,side:g.side,con:g.con.name,ask:g.con.r.ask,p:g.c.price,stop:g.con.pl.stop.v,tgt:g.con.pl.t1.v,stopN:g.con.pl.stop.name,tgtN:g.con.pl.t1.name,status:'open'};LS.set('tdesk.trade.v3',TRADE)}}}
@@ -1230,7 +1233,7 @@ const alId=(d,con)=>(d+'_'+con).replace(/[^A-Za-z0-9_-]+/g,'-');
 function alSave(id,data){if(!AL.db||AL.busy.has(id))return;AL.busy.add(id);
   AL.db.collection('alerts').doc(id).set(data).catch(e=>{AL.err='Couldn\'t save an alert ('+(e&&e.message||'error')+')';drawAlerts()}).finally(()=>AL.busy.delete(id))}
 function logAlert(g){if(!g.con||!LIVE)return;const src=g.con.r&&g.con.r.exp;if(!src||src<pt().ymd)return;const n=pt(),pl=g.con.pl,r=g.con.r,id=alId(n.ymd,g.con.name)+(g.shadow?'_lim':'');
-  if(AL.rows.some(x=>x.id===id))return;
+  const base=alId(n.ymd,g.con.name);if(AL.rows.some(x=>x.id===base||x.id===base+'_lim'))return;
   const row={ts:Date.now(),d:n.ymd,m:n.min,sym:g.sym,side:g.side,con:g.con.name,ask:+r.ask.toFixed(2),delta:+r.d.toFixed(2),px:+g.c.price.toFixed(2),
     stop:+pl.stop.v.toFixed(2),stopName:pl.stop.name,hard:+pl.hard.toFixed(2),tgt:+pl.t1.v.toFixed(2),tgtName:pl.t1.name,size:g.half!=null?(g.half?'half':'full'):/half size/.test(g.sub)?'half':'full',
     why:g.chips.map(k=>k.t).join(' · ').slice(0,400),status:'open',oid:r.id||null,hiPx:+g.c.price.toFixed(2),hiM:n.min,hiOpt:+r.ask.toFixed(2)};if(g.shadow)row.blocked=g.shadow.limit;
@@ -1253,9 +1256,9 @@ async function alResolve(){if(!AL.ready||!LIVE)return;const n=pt(),dirty=new Set
     ((p&&p.data&&p.data.results)||[]).forEach(r=>{const q=r.quote||r,id=q.instrument_id,mk=+q.mark_price||0;if(!mk)return;
       open.forEach(x=>{if(x.oid===id&&x.status==="open"&&!x._end&&mk>(x.hiOpt||0)){x.hiOpt=+mk.toFixed(2);x.hiOptM=n.min;dirty.add(x.id)}})})}catch(e){}}
   open.forEach(x=>{const e=x._end;delete x._end;let st=null,m=n.min,px=null;
-    if(x.d<n.ymd)st='untracked';
-    else if(e){st=e.st;m=e.m;px=+e.px.toFixed(2)}
-    else if(n.min>=765){const c=C(x.sym);if(c&&c.isToday){st='time';px=+c.price.toFixed(2)}}
+    if(x.d<n.ymd)return;
+    if(e){st=e.st;m=e.m;px=+e.px.toFixed(2)}
+    else if(n.min>=765&&n.min<790){const c=C(x.sym);if(c&&c.isToday){st='time';px=+c.price.toFixed(2)}}
     if(st){Object.assign(x,{status:st,endM:m,endPx:px});dirty.add(x.id)}});
   dirty.forEach(id=>{const x=AL.rows.find(r=>r.id===id);if(!x)return;const upd=Object.assign({},x);delete upd.id;alSave(id,upd)});
   drawAlerts()}
@@ -1278,7 +1281,48 @@ function drawAlerts(){const a=$('allink');if(!a)return;drawHeld();const n=pt(),t
       const st=s.docs.find(d=>d.id==='state-'+pt().ymd);if(st){const v=st.data(),cur=LS.get('tdesk.pstop.v3',{});if(typeof v.peak==='number'&&isFinite(v.peak)&&(cur.d!==v.d||!(cur.peak>=v.peak)))LS.set('tdesk.pstop.v3',{d:v.d,peak:v.peak})}
       local.forEach(x=>{if(!got.some(y=>y.id===x.id))got.unshift(x)});AL.rows=got;drawAlerts();drawScore()},
     e=>{clearTimeout(tmr);AL.err='Couldn\'t load the alert log ('+(e&&e.message||'error')+')';drawAlerts()})})();
-setInterval(alResolve,15000);
+/* settle: exit option price + result for every finished alert, and finish alerts from days the board was closed,
+   using Robinhood's 5-minute history (underlying for stop/target/12:45, the contract itself for the exit price and peak) */
+const AS={tried:new Set(),busy:false};
+const f5=m=>m-m%5;
+async function asCall(tool,args){const p=PAY(await MCP.callTool('Robinhood',tool,args));return(p&&p.data&&p.data.results)||[]}
+async function asUnder(sym,d){const s=d+'T13:00:00Z',e=d+'T22:00:00Z';let rs;
+  if(sym==='SPX'){rs=await asCall('get_index_historicals',{instrument_ids:[SPXID],interval:'5minute',start_time:s,end_time:e});
+    return(rs[0]&&rs[0].bars||[]).filter(x=>!x.interpolated).map(x=>mkBar(new Date(x.begins_at),+x.open_value,+x.high_value,+x.low_value,+x.close_value,0)).filter(b=>b.ymd===d&&b.m>=390&&b.m<780)}
+  rs=await asCall('get_equity_historicals',{symbols:[sym],interval:'5minute',start_time:s,end_time:e});
+  return(rs[0]&&rs[0].bars||[]).filter(x=>!x.interpolated).map(x=>mkBar(new Date(x.begins_at),+x.open_price,+x.high_price,+x.low_price,+x.close_price,+x.volume||0)).filter(b=>b.ymd===d&&b.m>=390&&b.m<780)}
+async function asOpt(ids,d){const out={};for(let i=0;i<ids.length;i+=10){const rs=await asCall('get_option_historicals',{instrument_ids:ids.slice(i,i+10),interval:'5minute',start_time:d+'T13:00:00Z',end_time:d+'T22:00:00Z'});
+  rs.forEach(r=>{out[r.instrument_id]=(r.bars||[]).filter(x=>!x.interpolated).map(x=>mkBar(new Date(x.begins_at),+x.open_price,+x.high_price,+x.low_price,+x.close_price,0)).filter(b=>b.ymd===d)})}return out}
+/* walk a finished day: same rules as the live check (5-minute close beyond the stop, hard stop on any print, target on a touch, out at 12:45) */
+function asWalk(x,B){const bull=x.side==='c',old=x.hard==null;let hi=x.hiPx!=null?x.hiPx:x.px,hiM=x.hiM!=null?x.hiM:x.m;
+  for(const k of B.filter(b=>b.m>f5(x.m)&&b.m<765).sort((p,q)=>p.m-q.m)){
+    const hit=old?(bull?k.l<=x.stop:k.h>=x.stop):(bull?k.c<x.stop||k.l<=x.hard:k.c>x.stop||k.h>=x.hard);
+    if(hit)return{st:'stop',m:k.m,px:old?x.stop:(bull?k.l<=x.hard:k.h>=x.hard)?x.hard:k.c,hi,hiM};
+    const v=bull?k.h:k.l;if(bull?v>hi:v<hi){hi=v;hiM=k.m}
+    if(bull?k.h>=x.tgt:k.l<=x.tgt)return{st:'target',m:k.m,px:x.tgt,hi,hiM}}
+  const last=B.filter(b=>b.m<765).sort((p,q)=>q.m-p.m)[0];return last?{st:'time',m:765,px:last.c,hi,hiM}:null}
+/* the contract's price when the alert ended: close of the 5-minute bar it ended in (12:45 exits: the 12:40 bar) */
+function asExit(x,O){const m=x.status==='time'?760:f5(x.endM),b=O.filter(k=>k.m<=m).sort((p,q)=>q.m-p.m)[0];return b?b.c:null}
+async function alSettle(){if(AS.busy||!AL.ready||!LIVE||!MCP)return;const n=pt();
+  const need=AL.rows.filter(x=>!AS.tried.has(x.id)&&x.status!=='invalid'&&(
+    ((x.d<n.ymd||n.min>=790)&&(x.status==='open'||(x.status==='untracked'&&x.endPx==null)))||
+    (['target','stop','time'].includes(x.status)&&x.endOpt==null&&x.oid&&(x.d<n.ymd||n.min>=f5(x.endM)+10))));
+  if(!need.length)return;AS.busy=true;
+  try{const days=[...new Set(need.map(x=>x.d))].sort();
+    for(const d of days){const R=need.filter(x=>x.d===d);R.forEach(x=>AS.tried.add(x.id));
+      const U={};for(const sym of [...new Set(R.filter(x=>(x.status==='open'||x.status==='untracked')).map(x=>x.sym))]){try{U[sym]=await asUnder(sym,d)}catch(e){}}
+      let O={};const ids=[...new Set(R.filter(x=>x.oid).map(x=>x.oid))];if(ids.length){try{O=await asOpt(ids,d)}catch(e){}}
+      R.forEach(x=>{let ch=false;
+        if(x.status==='open'||x.status==='untracked'){const B=U[x.sym];if(!B||!B.length)return;const e=asWalk(x,B);if(!e)return;
+          Object.assign(x,{status:e.st,endM:e.m,endPx:+(+e.px).toFixed(2),hiPx:+(+e.hi).toFixed(2),hiM:e.hiM,settled:'history'});ch=true}
+        const ob=x.oid&&O[x.oid];
+        if(ob&&ob.length&&x.endM!=null){const ex=asExit(x,ob);
+          const run=ob.filter(k=>k.m>=f5(x.m)+5&&k.m<=(x.status==='time'?760:f5(x.endM)));const top=run.length?Math.max(...run.map(k=>k.h)):null;
+          if(top!=null&&!(x.hiOpt>=top)){x.hiOpt=+top.toFixed(2);x.hiOptM=run.find(k=>k.h===top).m;ch=true}
+          if(ex!=null&&x.ask){x.endOpt=+ex.toFixed(2);x.resPct=Math.round((ex-x.ask)/x.ask*100);x.resUsd=Math.round((ex-x.ask)*100);ch=true}}
+        if(ch){const upd=Object.assign({},x);delete upd.id;alSave(x.id,upd)}})}}
+  finally{AS.busy=false;drawAlerts()}}
+setInterval(alResolve,15000);setInterval(alSettle,60000);setTimeout(alSettle,8000);
 drawAlerts();
 /* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief, in plain English (built from the same numbers as the Desk read) ---------- */
 function qrSay(s){const c=C(s);if(!c)return{t:'No price data yet.',p:null};const p=pcOf(s),lv=c.lv,P=c.price,out=[];
