@@ -401,7 +401,7 @@ body.focus .optile .obest{padding:6px 10px}
 
 <div class="main">
   <section class="tile" aria-labelledby="chh">
-    <div class="hd"><h2 id="chh"><span id="csym">QQQ</span> · <span id="ctf">5-minute</span></h2><div class="seg" role="group" aria-label="Chart timeframe"><button type="button" data-tf="5m" aria-pressed="true">5m</button><button type="button" data-tf="1h" aria-pressed="false">1h</button><button type="button" data-tf="3h" aria-pressed="false">3h</button><button type="button" data-tf="1d" aria-pressed="false">Daily</button></div></div>
+    <div class="hd"><h2 id="chh"><span id="csym">QQQ</span> · <span id="ctf">5-minute</span></h2><div class="seg" role="group" aria-label="Chart timeframe"><button type="button" data-tf="3m" aria-pressed="false">3m</button><button type="button" data-tf="5m" aria-pressed="true">5m</button><button type="button" data-tf="1h" aria-pressed="false">1h</button><button type="button" data-tf="1d" aria-pressed="false">Daily</button></div></div>
     <div class="symbar" id="symbar" role="group" aria-label="Chart symbol"></div>
     <div class="big"><b id="cl" class="num">—</b><span id="cch" class="num"></span><span class="small soft" id="cmeta"></span></div>
     <svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="Today's 5-minute candles with trendlines and possible setups"></svg>
@@ -1370,33 +1370,37 @@ async function gswQuotes(){const x=GSW.res[GSW.key];if(!x||GSW.busy||GSW.qbusy||
   GSW.qbusy=false;drawGsw()}
 {const _dG3=drawGo;drawGo=function(){_dG3();try{gswTick()}catch(e){}}}
 
-/* ---------- chart timeframes: 5-minute (the board's chart), 1-hour, 3-hour, daily ---------- */
-const TF={tf:(()=>{try{return localStorage.getItem('tdesk.tf')||'5m'}catch(e){return'5m'}})(),hr:{},day:{},busy:{},err:{}};
-const TFL={'5m':'5-minute','1h':'1-hour','3h':'3-hour','1d':'Daily'};
-async function tfFetch(sym,kind){const key=kind+':'+sym,store=kind==='hr'?TF.hr:TF.day,old=store[sym];
-  if(!LIVE||!MCP||TF.busy[key]||(old&&Date.now()-old.t<(kind==='hr'?5:30)*60e3))return;TF.busy[key]=true;
-  try{const back=kind==='hr'?(sym==='SPX'?29:40):200,start=new Date(Date.now()-back*864e5).toISOString().slice(0,10)+'T00:00:00Z',iv=kind==='hr'?'30minute':'day';/* 30-minute bars, so hours start at the 6:30 open */let rows;
+/* ---------- chart timeframes: 3-minute, 5-minute (the board's chart), 1-hour, daily ---------- */
+const TFL={'3m':'3-minute','5m':'5-minute','1h':'1-hour','1d':'Daily'};
+const TF={tf:(()=>{try{const v=localStorage.getItem('tdesk.tf');return TFL[v]?v:'5m'}catch(e){return'5m'}})(),hr:{},day:{},m1:{},busy:{},err:{}};
+async function tfFetch(sym,kind){const key=kind+':'+sym,store=TF[kind],old=store[sym];
+  if(!LIVE||!MCP||TF.busy[key]||(old&&Date.now()-old.t<(kind==='m1'?55e3:kind==='hr'?5*60e3:30*60e3)))return;TF.busy[key]=true;
+  try{/* 1-minute bars for 3-minute candles (index minute history only reaches back about a day); 30-minute bars so hours start at the 6:30 open */
+    const n0=pt(),open0=n0.wd!=='Sat'&&n0.wd!=='Sun'&&n0.min>=390;
+    const start=kind==='m1'?(open0?n0.ymd+'T13:00:00Z':new Date(Date.now()-(sym==='SPX'?22*36e5:4*864e5)).toISOString().slice(0,16)+':00Z'):new Date(Date.now()-(kind==='hr'?(sym==='SPX'?29:40):200)*864e5).toISOString().slice(0,10)+'T00:00:00Z',iv=kind==='m1'?'minute':kind==='hr'?'30minute':'day';let rows;
     if(sym==='SPX'){const p=PAY(await MCP.callTool('Robinhood','get_index_historicals',{instrument_ids:[SPXID],interval:iv,start_time:start}));
       rows=((p&&p.data&&p.data.results||[])[0]||{}).bars||[];rows=rows.filter(x=>!x.interpolated).map(x=>({t:new Date(x.begins_at),o:+x.open_value,h:+x.high_value,l:+x.low_value,c:+x.close_value}))}
     else{const p=PAY(await MCP.callTool('Robinhood','get_equity_historicals',{symbols:[sym],interval:iv,start_time:start}));
       rows=((p&&p.data&&p.data.results||[])[0]||{}).bars||[];rows=rows.filter(x=>!x.interpolated).map(x=>({t:new Date(x.begins_at),o:+x.open_price,h:+x.high_price,l:+x.low_price,c:+x.close_price}))}
-    rows=rows.map(b=>Object.assign(b,kind==='hr'?pt(b.t):{ymd:b.t.toISOString().slice(0,10)})).filter(b=>kind!=='hr'||(b.min>=390&&b.min<780&&b.t.getUTCDay()%6));
+    rows=rows.map(b=>Object.assign(b,kind==='day'?{ymd:b.t.toISOString().slice(0,10)}:pt(b.t))).filter(b=>kind==='day'||(b.min>=390&&b.min<780&&b.t.getUTCDay()%6));
+    if(kind==='m1'&&rows.length){const d=rows[rows.length-1].ymd;rows=rows.filter(b=>b.ymd===d)}/* the latest session only */
     if(!rows.length)throw new Error('no bars came back');store[sym]={rows,t:Date.now()};TF.err[key]=null}
-  catch(e){TF.err[key]='Couldn\'t load '+(kind==='hr'?'hourly':'daily')+' bars for '+sym+' ('+(e&&e.message||'error')+')';if(!old)store[sym]=null}
+  catch(e){TF.err[key]='Couldn\'t load '+(kind==='m1'?'1-minute':kind==='hr'?'30-minute':'daily')+' bars for '+sym+' ('+(e&&e.message||'error')+')';if(!old)store[sym]=null}
   TF.busy[key]=false;if(TF.tf!=='5m')drawChart(CUR)}
-/* group 30-minute bars from the 6:30 open: 1-hour (6:30, 7:30 … 12:30) or 3-hour (6:30–9:30, 9:30–12:30, 12:30–1:00) */
+/* group bars from the 6:30 open: 1-minute into 3-minute, 30-minute into 1-hour (6:30, 7:30 … 12:30) */
 function tfAgg(H,mins){const out=[];H.forEach(b=>{const q=Math.floor((b.min-390)/mins),k=b.ymd+':'+q,o=out[out.length-1];
   if(o&&o.k===k){o.h=Math.max(o.h,b.h);o.l=Math.min(o.l,b.l);o.c=b.c}else out.push({k,ymd:b.ymd,min:390+q*mins,t:b.t,o:b.o,h:b.h,l:b.l,c:b.c})});return out}
 function tfBars(sym){const tf=TF.tf;let B=null;
   if(tf==='1d'){const D=(TF.day[sym]&&TF.day[sym].rows)||(sym!=='SPX'&&DAILY[sym]&&DAILY[sym].map(d=>({ymd:d.ymd,o:d.o,h:d.h,l:d.l,c:d.c})))||null;B=D&&D.slice(-90)}
-  else{const H=TF.hr[sym]&&TF.hr[sym].rows;if(H)B=tfAgg(H,tf==='3h'?180:60).slice(tf==='3h'?-75:-80)}
+  else if(tf==='3m'){const M=TF.m1[sym]&&TF.m1[sym].rows;if(M)B=tfAgg(M,3)}
+  else{const H=TF.hr[sym]&&TF.hr[sym].rows;if(H)B=tfAgg(H,60).slice(-80)}
   if(!B||!B.length)return null;B=B.map(b=>Object.assign({},b));
   /* keep the last bar live with today's price */
   const c=C(sym),n=pt();if(LIVE&&c&&c.isToday){const last=B[B.length-1],P=c.price;
-    const cur=tf==='1d'?last.ymd===n.ymd:last.ymd===n.ymd&&(tf==='1h'?n.min-last.min<60:n.min-last.min<180);
+    const cur=tf==='1d'?last.ymd===n.ymd:last.ymd===n.ymd&&n.min-last.min<(tf==='1h'?60:3);
     if(cur){last.c=P;last.h=Math.max(last.h,P);last.l=Math.min(last.l,P)}}
   return B}
-function tfDraw(sym){const svg=$('chart'),B=tfBars(sym),tf=TF.tf,key=(tf==='1d'?'day':'hr')+':'+sym;
+function tfDraw(sym){const svg=$('chart'),B=tfBars(sym),tf=TF.tf,key=(tf==='1d'?'day':tf==='3m'?'m1':'hr')+':'+sym;
   if(!B){svg.innerHTML='<text x="380" y="150" text-anchor="middle">'+esc(TF.err[key]||(LIVE?'Loading '+TFL[tf].toLowerCase()+' bars for '+sym+'…':'Open this board in Claude for the '+TFL[tf].toLowerCase()+' chart'))+'</text>';return}
   const W=Math.round(Math.min(760,Math.max(360,svg.clientWidth||760))),L=8,R=W-72,T=12,Bt=268,n=B.length,slot=(R-L)/n;svg.setAttribute('viewBox','0 0 '+W+' 300');
   const cl=B.map(b=>b.c),e9=ema(cl,9),e21=ema(cl,21);let lo=Math.min(...B.map(b=>b.l)),hi=Math.max(...B.map(b=>b.h));const pad=(hi-lo)*.07||1;lo-=pad;hi+=pad;
@@ -1406,6 +1410,7 @@ function tfDraw(sym){const svg=$('chart'),B=tfBars(sym),tf=TF.tf,key=(tf==='1d'?
   /* day dividers and date labels */
   const lbl=(b)=>{const d=new Date(b.ymd+'T12:00:00Z');return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};let lastX=-99;
   B.forEach((b,j)=>{const newDay=j===0||B[j-1].ymd!==b.ymd,newMon=tf==='1d'&&(j===0||B[j-1].ymd.slice(0,7)!==b.ymd.slice(0,7));
+    if(tf==='3m'){if(b.min%60===30&&x(j)-lastX>40){h+='<text x="'+x(j)+'" y="'+(Bt+18)+'" text-anchor="middle">'+hm(b.min).replace(/ [AP]M/,'')+'</text>';lastX=x(j)}return}
     if(tf!=='1d'&&newDay&&j>0)h+='<line x1="'+(L+j*slot)+'" x2="'+(L+j*slot)+'" y1="'+T+'" y2="'+Bt+'" stroke="var(--line)" stroke-dasharray="2 4"/>';
     if(((tf!=='1d'&&newDay)||newMon)&&x(j)-lastX>46){h+='<text x="'+x(j)+'" y="'+(Bt+18)+'" text-anchor="middle">'+(tf==='1d'?new Date(b.ymd+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',timeZone:'UTC'}):lbl(b))+'</text>';lastX=x(j)}});
   const cw=Math.max(2,slot*.62);
@@ -1416,12 +1421,12 @@ function tfDraw(sym){const svg=$('chart'),B=tfBars(sym),tf=TF.tf,key=(tf==='1d'?
   svg.innerHTML=h;svg.setAttribute('aria-label',TFL[tf]+' candles for '+sym+' with EMA 9 and EMA 21')}
 let TFLEG=null;
 function tfUI(){const tf=TF.tf;$('ctf').textContent=TFL[tf];document.querySelectorAll('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tf===tf));
-  const lg=$('clegend');if(lg){if(TFLEG==null)TFLEG=lg.innerHTML;lg.innerHTML=tf==='5m'?TFLEG:'<span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span class="soft">'+(tf==='1d'?'Last 90 sessions':(tf==='3h'?'3-hour bars from the 6:30 open (6:30–9:30, 9:30–12:30, 12:30–1:00), about the last 5 weeks':'1-hour bars from the 6:30 open, about the last 2 weeks')+' · dotted lines split the days')+' · trendlines, setups and VWAP are on the 5-minute chart</span>'}}
+  const lg=$('clegend');if(lg){if(TFLEG==null)TFLEG=lg.innerHTML;lg.innerHTML=tf==='5m'?TFLEG:'<span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span class="soft">'+(tf==='1d'?'Last 90 sessions':tf==='3m'?'3-minute bars, today\'s session (or the last one), from the 6:30 open':'1-hour bars from the 6:30 open, about the last 2 weeks · dotted lines split the days')+' · trendlines, setups and VWAP are on the 5-minute chart</span>'}}
 {const _dc=drawChart;drawChart=function(c){if(TF.tf==='5m'){_dc(c);return}
   try{_dc(c)}catch(e){}/* keeps the price, change and labels up to date */
-  tfDraw(SYM);if(TF.tf==='1d'){if(SYM==='SPX'||!DAILY[SYM])tfFetch(SYM,'day')}else tfFetch(SYM,'hr')}}
+  tfDraw(SYM);if(TF.tf==='1d'){if(SYM==='SPX'||!DAILY[SYM])tfFetch(SYM,'day')}else tfFetch(SYM,TF.tf==='3m'?'m1':'hr')}}
 document.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{TF.tf=b.dataset.tf;try{localStorage.setItem('tdesk.tf',TF.tf)}catch(e){}tfUI();drawChart(CUR)}));
-setInterval(()=>{if(TF.tf!=='5m'&&document.visibilityState==='visible')drawChart(CUR)},60000);
+setInterval(()=>{if(TF.tf!=='5m'&&document.visibilityState==='visible')drawChart(CUR)},TF.tf==='3m'?20000:60000);
 tfUI();
 /* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief, in plain English (built from the same numbers as the Desk read) ---------- */
 function qrSay(s){const c=C(s);if(!c)return{t:'No price data yet.',p:null};const p=pcOf(s),lv=c.lv,P=c.price,out=[];
