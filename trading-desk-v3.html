@@ -256,11 +256,11 @@ body.focus .optile .obest{padding:6px 10px}
 
 <div class="main">
   <section class="tile" aria-labelledby="chh">
-    <div class="hd"><h2 id="chh"><span id="csym">QQQ</span> · 5-minute</h2><span class="small soft">Pick a chart below</span></div>
+    <div class="hd"><h2 id="chh"><span id="csym">QQQ</span> · <span id="ctf">5-minute</span></h2><div class="seg" role="group" aria-label="Chart timeframe"><button type="button" data-tf="5m" aria-pressed="true">5m</button><button type="button" data-tf="1h" aria-pressed="false">1h</button><button type="button" data-tf="3h" aria-pressed="false">3h</button><button type="button" data-tf="1d" aria-pressed="false">Daily</button></div></div>
     <div class="symbar" id="symbar" role="group" aria-label="Chart symbol"></div>
     <div class="big"><b id="cl" class="num">—</b><span id="cch" class="num"></span><span class="small soft" id="cmeta"></span></div>
     <svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="Today's 5-minute candles with trendlines and possible setups"></svg>
-    <div class="legend"><span><i style="background:var(--sky)"></i>VWAP</span><span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span><i style="background:repeating-linear-gradient(90deg,var(--sup) 0 5px,transparent 5px 8px)"></i>Support trendline</span><span><i style="background:repeating-linear-gradient(90deg,var(--res) 0 5px,transparent 5px 8px)"></i>Resistance trendline</span><span>▲ possible call entry</span><span>▼ possible put entry</span><span>✕ setup ended</span><span><i style="background:color-mix(in srgb,var(--sky) 30%,transparent);height:10px;vertical-align:-1px"></i>First 15 min</span></div>
+    <div class="legend" id="clegend"><span><i style="background:var(--sky)"></i>VWAP</span><span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span><i style="background:repeating-linear-gradient(90deg,var(--sup) 0 5px,transparent 5px 8px)"></i>Support trendline</span><span><i style="background:repeating-linear-gradient(90deg,var(--res) 0 5px,transparent 5px 8px)"></i>Resistance trendline</span><span>▲ possible call entry</span><span>▼ possible put entry</span><span>✕ setup ended</span><span><i style="background:color-mix(in srgb,var(--sky) 30%,transparent);height:10px;vertical-align:-1px"></i>First 15 min</span></div>
   </section>
   <div class="side">
     <section class="tile" aria-labelledby="ckh" data-grp="chk">
@@ -1224,6 +1224,60 @@ async function gswQuotes(){const x=GSW.res[GSW.key];if(!x||GSW.busy||GSW.qbusy||
   try{for(const b of GSW_B){const y=x.b[b.k];if(!y||!y.insts)continue;const q=await quoteRows(y.insts);if(q&&q.rows&&q.rows.length){y.rows=q.rows;y.asof=new Date()}}x.qt=Date.now()}catch(e){}
   GSW.qbusy=false;drawGsw()}
 {const _dG3=drawGo;drawGo=function(){_dG3();try{gswTick()}catch(e){}}}
+
+/* ---------- chart timeframes: 5-minute (the board's chart), 1-hour, 3-hour, daily ---------- */
+const TF={tf:(()=>{try{return localStorage.getItem('tdesk.tf')||'5m'}catch(e){return'5m'}})(),hr:{},day:{},busy:{},err:{}};
+const TFL={'5m':'5-minute','1h':'1-hour','3h':'3-hour','1d':'Daily'};
+async function tfFetch(sym,kind){const key=kind+':'+sym,store=kind==='hr'?TF.hr:TF.day,old=store[sym];
+  if(!LIVE||!MCP||TF.busy[key]||(old&&Date.now()-old.t<(kind==='hr'?5:30)*60e3))return;TF.busy[key]=true;
+  try{const back=kind==='hr'?(sym==='SPX'?29:40):200,start=new Date(Date.now()-back*864e5).toISOString().slice(0,10)+'T00:00:00Z',iv=kind==='hr'?'30minute':'day';/* 30-minute bars, so hours start at the 6:30 open */let rows;
+    if(sym==='SPX'){const p=PAY(await MCP.callTool('Robinhood','get_index_historicals',{instrument_ids:[SPXID],interval:iv,start_time:start}));
+      rows=((p&&p.data&&p.data.results||[])[0]||{}).bars||[];rows=rows.filter(x=>!x.interpolated).map(x=>({t:new Date(x.begins_at),o:+x.open_value,h:+x.high_value,l:+x.low_value,c:+x.close_value}))}
+    else{const p=PAY(await MCP.callTool('Robinhood','get_equity_historicals',{symbols:[sym],interval:iv,start_time:start}));
+      rows=((p&&p.data&&p.data.results||[])[0]||{}).bars||[];rows=rows.filter(x=>!x.interpolated).map(x=>({t:new Date(x.begins_at),o:+x.open_price,h:+x.high_price,l:+x.low_price,c:+x.close_price}))}
+    rows=rows.map(b=>Object.assign(b,kind==='hr'?pt(b.t):{ymd:b.t.toISOString().slice(0,10)})).filter(b=>kind!=='hr'||(b.min>=390&&b.min<780&&b.t.getUTCDay()%6));
+    if(!rows.length)throw new Error('no bars came back');store[sym]={rows,t:Date.now()};TF.err[key]=null}
+  catch(e){TF.err[key]='Couldn\'t load '+(kind==='hr'?'hourly':'daily')+' bars for '+sym+' ('+(e&&e.message||'error')+')';if(!old)store[sym]=null}
+  TF.busy[key]=false;if(TF.tf!=='5m')drawChart(CUR)}
+/* group 30-minute bars from the 6:30 open: 1-hour (6:30, 7:30 … 12:30) or 3-hour (6:30–9:30, 9:30–12:30, 12:30–1:00) */
+function tfAgg(H,mins){const out=[];H.forEach(b=>{const q=Math.floor((b.min-390)/mins),k=b.ymd+':'+q,o=out[out.length-1];
+  if(o&&o.k===k){o.h=Math.max(o.h,b.h);o.l=Math.min(o.l,b.l);o.c=b.c}else out.push({k,ymd:b.ymd,min:390+q*mins,t:b.t,o:b.o,h:b.h,l:b.l,c:b.c})});return out}
+function tfBars(sym){const tf=TF.tf;let B=null;
+  if(tf==='1d'){const D=(TF.day[sym]&&TF.day[sym].rows)||(sym!=='SPX'&&DAILY[sym]&&DAILY[sym].map(d=>({ymd:d.ymd,o:d.o,h:d.h,l:d.l,c:d.c})))||null;B=D&&D.slice(-90)}
+  else{const H=TF.hr[sym]&&TF.hr[sym].rows;if(H)B=tfAgg(H,tf==='3h'?180:60).slice(tf==='3h'?-75:-80)}
+  if(!B||!B.length)return null;B=B.map(b=>Object.assign({},b));
+  /* keep the last bar live with today's price */
+  const c=C(sym),n=pt();if(LIVE&&c&&c.isToday){const last=B[B.length-1],P=c.price;
+    const cur=tf==='1d'?last.ymd===n.ymd:last.ymd===n.ymd&&(tf==='1h'?n.min-last.min<60:n.min-last.min<180);
+    if(cur){last.c=P;last.h=Math.max(last.h,P);last.l=Math.min(last.l,P)}}
+  return B}
+function tfDraw(sym){const svg=$('chart'),B=tfBars(sym),tf=TF.tf,key=(tf==='1d'?'day':'hr')+':'+sym;
+  if(!B){svg.innerHTML='<text x="380" y="150" text-anchor="middle">'+esc(TF.err[key]||(LIVE?'Loading '+TFL[tf].toLowerCase()+' bars for '+sym+'…':'Open this board in Claude for the '+TFL[tf].toLowerCase()+' chart'))+'</text>';return}
+  const W=Math.round(Math.min(760,Math.max(360,svg.clientWidth||760))),L=8,R=W-72,T=12,Bt=268,n=B.length,slot=(R-L)/n;svg.setAttribute('viewBox','0 0 '+W+' 300');
+  const cl=B.map(b=>b.c),e9=ema(cl,9),e21=ema(cl,21);let lo=Math.min(...B.map(b=>b.l)),hi=Math.max(...B.map(b=>b.h));const pad=(hi-lo)*.07||1;lo-=pad;hi+=pad;
+  const y=v=>T+(hi-v)/(hi-lo)*(Bt-T),x=j=>L+j*slot+slot/2;
+  let h='<defs><clipPath id="pc"><rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+(Bt-T)+'"/></clipPath></defs>';
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+='<line x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(R+6)+'" y="'+(y(v)+4)+'">'+f2(v)+'</text>'}
+  /* day dividers and date labels */
+  const lbl=(b)=>{const d=new Date(b.ymd+'T12:00:00Z');return (d.getUTCMonth()+1)+'/'+d.getUTCDate()};let lastX=-99;
+  B.forEach((b,j)=>{const newDay=j===0||B[j-1].ymd!==b.ymd,newMon=tf==='1d'&&(j===0||B[j-1].ymd.slice(0,7)!==b.ymd.slice(0,7));
+    if(tf!=='1d'&&newDay&&j>0)h+='<line x1="'+(L+j*slot)+'" x2="'+(L+j*slot)+'" y1="'+T+'" y2="'+Bt+'" stroke="var(--line)" stroke-dasharray="2 4"/>';
+    if(((tf!=='1d'&&newDay)||newMon)&&x(j)-lastX>46){h+='<text x="'+x(j)+'" y="'+(Bt+18)+'" text-anchor="middle">'+(tf==='1d'?new Date(b.ymd+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',timeZone:'UTC'}):lbl(b))+'</text>';lastX=x(j)}});
+  const cw=Math.max(2,slot*.62);
+  B.forEach((b,j)=>{const col=b.c>=b.o?'var(--up)':'var(--down)';h+='<line x1="'+x(j)+'" x2="'+x(j)+'" y1="'+y(b.h)+'" y2="'+y(b.l)+'" stroke="'+col+'" stroke-width="1.4"/><rect x="'+(x(j)-cw/2)+'" y="'+y(Math.max(b.o,b.c))+'" width="'+cw+'" height="'+Math.max(1.2,Math.abs(y(b.o)-y(b.c)))+'" fill="'+col+'" rx="1"><title>'+esc(b.ymd+(b.min!=null?' '+hm(b.min):''))+' · O '+f2(b.o)+' H '+f2(b.h)+' L '+f2(b.l)+' C '+f2(b.c)+'</title></rect>'});
+  const line=(a,col,wd)=>'<path d="'+a.map((v,j)=>(j?'L':'M')+x(j).toFixed(1)+' '+y(v).toFixed(1)).join('')+'" fill="none" stroke="'+col+'" stroke-width="'+wd+'" stroke-linejoin="round" clip-path="url(#pc)"/>';
+  h+=line(e21,'var(--soft)',1.6)+line(e9,'var(--sun)',1.8);
+  const P=B[n-1].c,yy=y(P);h+='<line x1="'+L+'" x2="'+R+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--ink)" stroke-dasharray="5 4"/><rect x="'+(R+2)+'" y="'+(yy-10)+'" width="70" height="20" rx="6" fill="var(--ink)"/><text x="'+(R+37)+'" y="'+(yy+4)+'" text-anchor="middle" style="fill:var(--paper);font-weight:500">'+f2(P)+'</text>';
+  svg.innerHTML=h;svg.setAttribute('aria-label',TFL[tf]+' candles for '+sym+' with EMA 9 and EMA 21')}
+let TFLEG=null;
+function tfUI(){const tf=TF.tf;$('ctf').textContent=TFL[tf];document.querySelectorAll('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tf===tf));
+  const lg=$('clegend');if(lg){if(TFLEG==null)TFLEG=lg.innerHTML;lg.innerHTML=tf==='5m'?TFLEG:'<span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span class="soft">'+(tf==='1d'?'Last 90 sessions':(tf==='3h'?'3-hour bars from the 6:30 open (6:30–9:30, 9:30–12:30, 12:30–1:00), about the last 5 weeks':'1-hour bars from the 6:30 open, about the last 2 weeks')+' · dotted lines split the days')+' · trendlines, setups and VWAP are on the 5-minute chart</span>'}}
+{const _dc=drawChart;drawChart=function(c){if(TF.tf==='5m'){_dc(c);return}
+  try{_dc(c)}catch(e){}/* keeps the price, change and labels up to date */
+  tfDraw(SYM);if(TF.tf==='1d'){if(SYM==='SPX'||!DAILY[SYM])tfFetch(SYM,'day')}else tfFetch(SYM,'hr')}}
+document.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{TF.tf=b.dataset.tf;try{localStorage.setItem('tdesk.tf',TF.tf)}catch(e){}tfUI();drawChart(CUR)}));
+setInterval(()=>{if(TF.tf!=='5m'&&document.visibilityState==='visible')drawChart(CUR)},60000);
+tfUI();
 
 /* ---------- desk read (Claude) ---------- */
 let SAMPLE=null,lastRead=0,reading=false,ac=null,backoff=0;
