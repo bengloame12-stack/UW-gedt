@@ -219,6 +219,10 @@ body.focus .optile .obest{padding:6px 10px}
 .goheld ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
 .goheld .allim{font:700 11.5px var(--fb);padding:1px 8px;border-radius:999px;border:2px dashed var(--ink);background:light-dark(#FFE9B8,#4A3E1E);color:var(--ink);white-space:nowrap}
 .goheld{margin:0 auto 12px;background:var(--paper)}
+
+.goswing{margin-top:12px;border:2px dashed var(--ink);border-radius:12px;padding:8px 12px;background:var(--paper);color:var(--ink);font-size:14px}
+.goswing .ghd{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.gswg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 16px}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -227,6 +231,7 @@ body.focus .optile .obest{padding:6px 10px}
     <span class="chip shut" id="phase">—</span>
     <span class="next small">Next: <span id="nextwhat">—</span> <b id="cd" class="num"></b></span>
     <a class="btn alink" id="allink" href="alerts.html" target="_blank" rel="noopener">Alert log ↗</a>
+    <a class="btn alink" id="fslink" href="flow.html" target="_blank" rel="noopener">🐋 Flow scorecard ↗</a>
     <button type="button" id="focusbtn" aria-pressed="true" title="Show only what you need to trade">Focus</button>
     <span class="live" id="live"><i></i><span id="livetxt">Snapshot</span></span>
   </div>
@@ -239,6 +244,7 @@ body.focus .optile .obest{padding:6px 10px}
   <div class="gotop"><div><div class="small soft">Trade or wait · <b id="gosym">QQQ</b></div><h2 class="gohead" id="gohead">WAIT</h2></div><div class="gomini"><span id="gomini" class="gomini"></span><button type="button" id="bell" aria-pressed="true" title="Chime and flash the tab when the banner says trade">🔔 Alerts on</button></div></div>
   <p class="gosub" id="gosub"></p>
   <p class="gotrade" id="gotrade" hidden></p>
+  <div class="goswing" id="goswing" hidden></div>
   <ul class="gochips" id="gochips"></ul>
   <div class="guard" id="guard"><span id="guardtxt">Daily max loss $275</span><label class="small" id="acctwrap" hidden><span class="soft">Account </span><select id="acct"></select></label></div>
   <div class="small soft" id="goasof"></div>
@@ -1179,6 +1185,37 @@ async function alSettle(){if(AS.busy||!AL.ready||!LIVE||!MCP)return;const n=pt()
   finally{AS.busy=false;drawAlerts()}}
 setInterval(alResolve,15000);setInterval(alSettle,60000);setTimeout(alSettle,8000);
 drawAlerts();
+
+/* ---------- more time: a weekly and a 2-week contract in the board's direction (analysis only: never places orders) ---------- */
+const GSW={res:{},busy:false,last:0,key:null};
+const GSW_B=[{k:'wk',lbl:'Weekly',lo:4,hi:9,want:6},{k:'2w',lbl:'2 weeks out',lo:10,hi:17,want:13}];
+function gswExp(ch,b){return ch.exps.filter(e=>{const d=dteOf(e);return d>=b.lo&&d<=b.hi}).sort((x,y)=>Math.abs(dteOf(x)-b.want)-Math.abs(dteOf(y)-b.want))[0]||null}
+async function gswLoad(sym,dir){const key=sym+':'+dir,old=GSW.res[key];if(GSW.busy||!MCP||(old&&Date.now()-old.t<15*60e3))return;GSW.busy=true;drawGsw();
+  const out={t:Date.now(),b:{}};
+  try{const ch=await chainFor(sym),c=C(sym),P=c?c.price:(Q[sym]||{}).last;if(!P)throw new Error('no price yet');
+    const st=stepFor(sym,P),bull=dir==='bull',base=bull?Math.floor(P/st)*st+st:Math.ceil(P/st)*st-st;
+    for(const b of GSW_B){const exp=gswExp(ch,b);if(!exp){out.b[b.k]={err:'No expiry '+b.lo+'–'+b.hi+' days out.'};continue}
+      try{const ks=[];for(let j=0;j<8;j++)ks.push(+(base+(bull?1:-1)*j*st).toFixed(2));
+        const rs=await Promise.all(ks.map(k=>MCP.callTool('Robinhood','get_option_instruments',{chain_id:ch.id,expiration_dates:exp,type:bull?'call':'put',strike_price:k.toFixed(4)}).then(PAY).catch(()=>null)));
+        const insts=rs.flatMap(p=>(p&&p.data&&p.data.instruments)||[]).filter(x=>x.state==='active'&&x.tradability==='tradable');
+        if(!insts.length)throw new Error('no contracts found');const q=await quoteRows(insts);out.b[b.k]={exp,rows:q.rows,P}}
+      catch(e){out.b[b.k]={err:'Couldn\'t load '+b.lbl.toLowerCase()+' contracts ('+(e&&e.message||'error')+').'}}}}
+  catch(e){out.err='Couldn\'t load longer contracts for '+sym+' ('+(e&&e.message||'error')+').'}
+  GSW.res[key]=out;GSW.busy=false;drawGsw()}
+function gswCard(sym,dir,b,x){if(!x)return '<div class="swc wait small soft">'+esc(b.lbl)+': loading…</div>';if(x.err)return '<div class="swc wait small soft">'+esc(b.lbl)+': '+esc(x.err)+'</div>';
+  const r=swPick(x.rows.map(r=>Object.assign({exp:x.exp},r)),sym,dir);if(!r)return '<div class="swc wait small soft">'+esc(b.lbl)+': no out-of-the-money contract'+(swCap(sym)?' under $'+SWMAX.toFixed(2):'')+' with a usable delta.</div>';
+  const i={sym,dir,price:x.P,tgt:null,inv:null},p=swPlan(i,r),side=dir==='bull'?'C':'P',days=Math.max(0,Math.round(dteOf(x.exp))),under=dir==='bull'?'below':'above';
+  return '<div class="swc"><div class="swh"><b>'+esc(b.lbl)+': '+esc(sym)+' '+mmdd(x.exp)+' '+(+r.k)+side+'</b><span class="small soft">'+days+' days · ask $'+r.ask.toFixed(2)+' · Δ '+r.d.toFixed(2)+'</span></div>'+
+    '<dl class="swg"><dt class="tp">Take profit</dt><dd>Half at '+esc(sym)+' '+f2(p.half)+' (≈ $'+p.t1.toFixed(2)+', '+pc0(p.g1)+'), rest at '+f2(p.tgt)+' (≈ $'+p.t2.toFixed(2)+', '+pc0(p.g2)+')</dd>'+
+    '<dt class="sl">Stop loss</dt><dd>'+esc(sym)+' closes the day '+under+' '+f2(p.stp)+' (≈ $'+p.sl.toFixed(2)+', '+pc0(p.ls)+')</dd>'+
+    '<dt>Time stop</dt><dd>Out by '+esc(dayName(exitBy(x.exp)))+(p.theta?' · decay ≈ $'+p.theta.toFixed(2)+'/day':'')+'</dd></dl>'+
+    (p.wide?'<div class="small soft">Wide spread: use a limit near $'+r.mark.toFixed(2)+'.</div>':'')+'</div>'}
+function drawGsw(){const el=$('goswing');if(!el)return;if(!LIVE||!GSW.key){el.hidden=true;return}el.hidden=false;const [sym,dir]=GSW.key.split(':'),x=GSW.res[GSW.key];
+  el.innerHTML='<div class="ghd"><b>More time, same direction</b> <span class="soft small">· the board leans '+(dir==='bull'?'calls':'puts')+' on '+esc(sym)+': swing contracts that can be held for days, with levels from the daily range (not the 12:45 rule)</span></div>'+
+    (x&&x.err?'<div class="swc wait small soft">'+esc(x.err)+'</div>':'<div class="gswg">'+GSW_B.map(b=>gswCard(sym,dir,b,x&&x.b[b.k])).join('')+'</div>')}
+function gswTick(){if(!LIVE||Date.now()-GSW.last<10000)return;GSW.last=Date.now();let g;try{g=goState(SYM)}catch(e){return}
+  const dir=g.side==='c'?'bull':g.side==='p'?'bear':null;GSW.key=dir?SYM+':'+dir:null;drawGsw();if(dir)gswLoad(SYM,dir)}
+{const _dG3=drawGo;drawGo=function(){_dG3();try{gswTick()}catch(e){}}}
 
 /* ---------- desk read (Claude) ---------- */
 let SAMPLE=null,lastRead=0,reading=false,ac=null,backoff=0;
