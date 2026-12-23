@@ -223,6 +223,8 @@ body.focus .optile .obest{padding:6px 10px}
 .goswing{margin-top:12px;border:2px dashed var(--ink);border-radius:12px;padding:8px 12px;background:var(--paper);color:var(--ink);font-size:14px}
 .goswing .ghd{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
 .gswg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 16px}
+
+.ernw{margin-top:6px;padding:4px 8px;border:2px solid var(--ink);border-radius:8px;background:light-dark(#FFF0C2,#3E3618)}
 /* v4 portfolio */
 .port h3{font:600 16px var(--fd);margin:16px 0 4px}
 .pfconnect{margin:10px 0 4px}
@@ -667,6 +669,7 @@ function drawChart(c){
     if(s.k==='e'&&s.side==='c'){const yb=y(b.l)+6;h+='<path d="M'+x+' '+yb+' l7 12 h-14z" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible call entry '+hm(s.m)+' at '+f2(s.px)+'</title></path>'}
     else if(s.k==='e'){const ya=y(b.h)-6;h+='<path d="M'+x+' '+ya+' l7 -12 h-14z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible put entry '+hm(s.m)+' at '+f2(s.px)+'</title></path>'}
     else{const yy=y(s.px);h+='<g stroke="var(--ink)" stroke-width="2.2"><line x1="'+(x-5)+'" y1="'+(yy-5)+'" x2="'+(x+5)+'" y2="'+(yy+5)+'"/><line x1="'+(x+5)+'" y1="'+(yy-5)+'" x2="'+(x-5)+'" y2="'+(yy+5)+'"/><title>'+(s.side==='c'?'Call':'Put')+' setup ended '+hm(s.m)+'</title></g>'}});
+  if(c.isToday&&typeof olvSvg==='function')h+=olvSvg(SYM,{y,lo,hi,L,R});
   if(c.isToday){const yy=y(c.price);h+='<line x1="'+L+'" x2="'+R+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--ink)" stroke-dasharray="5 4"/><rect x="'+(R+2)+'" y="'+(yy-10)+'" width="70" height="20" rx="6" fill="var(--ink)"/><text x="'+(R+37)+'" y="'+(yy+4)+'" text-anchor="middle" style="fill:var(--paper);font-weight:500">'+f2(c.price)+'</text>'}
   svg.innerHTML=h;
 }
@@ -694,6 +697,7 @@ function drawChecks(c){
   $('ck').innerHTML=c.checks.map(k=>'<li><span>'+esc(k.n)+'<br><span class="small soft num">'+esc(k.v)+'</span></span><span class="pill '+(k.c?'c':'x')+'">'+(k.c?'CALL ✓':'call')+'</span><span class="pill '+(k.p?'p':'x')+'">'+(k.p?'PUT ✓':'put')+'</span></li>').join('');
   const L=[['Prior day high',c.lv.pH],['Prev close',c.lv.prevClose],['Today open',c.lv.open],['Day high',c.lv.dH],['Day low',c.lv.dL],['First 15 min high',c.lv.orH],['First 15 min low',c.lv.orL],['VWAP',c.lv.vwap],['Prior day low',c.lv.pL]].filter(x=>x[1]!=null);
   const n=c.today.length;if(c.res){const v=c.res.at(n-1);L.push(['Resistance trendline',v])}if(c.sup){const v=c.sup.at(n-1);L.push(['Support trendline',v])}
+  if(c.isToday&&typeof olvLevels==='function')olvLevels(SYM).forEach(x=>L.push(x));
   L.push(['Now',c.price,1]);L.sort((a,b)=>b[1]-a[1]);
   $('levels').innerHTML=L.map(x=>'<li'+(x[2]?' class="now"':'')+'><span>'+esc(x[0])+'</span><span class="num">'+f2(x[1])+'</span><span class="d">'+(x[2]?'':sg(x[1]-c.price))+'</span></li>').join('');
 }
@@ -1354,7 +1358,7 @@ function gswCard(sym,dir,b,x){if(!x)return '<div class="swc wait small soft">'+e
     '<dl class="swg"><dt class="tp">Take profit</dt><dd>Half at '+esc(sym)+' '+f2(p.half)+' (≈ $'+p.t1.toFixed(2)+', '+pc0(p.g1)+'), rest at '+f2(p.tgt)+' (≈ $'+p.t2.toFixed(2)+', '+pc0(p.g2)+')</dd>'+
     '<dt class="sl">Stop loss</dt><dd>'+esc(sym)+' closes the day '+under+' '+f2(p.stp)+' (≈ $'+p.sl.toFixed(2)+', '+pc0(p.ls)+')</dd>'+
     '<dt>Time stop</dt><dd>Out by '+esc(dayName(exitBy(x.exp)))+(p.theta?' · decay ≈ $'+p.theta.toFixed(2)+'/day':'')+'</dd></dl>'+
-    (p.wide?'<div class="small soft">Wide spread: use a limit near $'+r.mark.toFixed(2)+'.</div>':'')+'</div>'}
+    (p.wide?'<div class="small soft">Wide spread: use a limit near $'+r.mark.toFixed(2)+'.</div>':'')+(typeof ernNote==='function'?ernNote(sym,x.exp):'')+'</div>'}
 function drawGsw(){const el=$('goswing');if(!el)return;if(!LIVE||!GSW.key){el.hidden=true;return}el.hidden=false;const [sym,dir]=GSW.key.split(':'),x=GSW.res[GSW.key];
   el.innerHTML='<div class="ghd"><b>More time, same direction</b> <span class="soft small">· the board leans '+(dir==='bull'?'calls':'puts')+' on '+esc(sym)+': swing contracts that can be held for days, with levels from the daily range (not the 12:45 rule)</span></div>'+
     (x&&x.err?'<div class="swc wait small soft">'+esc(x.err)+'</div>':'<div class="gswg">'+GSW_B.map(b=>gswCard(sym,dir,b,x&&x.b[b.k])).join('')+'</div>')}
@@ -1429,6 +1433,7 @@ function tfDraw(sym){let B=tfBars(sym);const svg=$('chart'),tf=TF.tf,key=(tf==='
     if(s.k==='e'&&s.side==='c')h+='<path d="M'+xx+' '+(y(b.l)+6)+' l7 12 h-14z" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.5"><title>Possible call entry '+lbl2+'</title></path>';
     else if(s.k==='e')h+='<path d="M'+xx+' '+(y(b.h)-6)+' l7 -12 h-14z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"><title>Possible put entry '+lbl2+'</title></path>';
     else{const yy2=y(b.c);h+='<g stroke="var(--ink)" stroke-width="2.2"><line x1="'+(xx-5)+'" y1="'+(yy2-5)+'" x2="'+(xx+5)+'" y2="'+(yy2+5)+'"/><line x1="'+(xx+5)+'" y1="'+(yy2-5)+'" x2="'+(xx-5)+'" y2="'+(yy2+5)+'"/><title>'+(s.side==='c'?'Call':'Put')+' setup ended '+lbl2+'</title></g>'}});
+  if(tf==='3m'&&B[n-1].ymd===pt().ymd&&typeof olvSvg==='function')h+=olvSvg(sym,{y,lo,hi,L,R});
   const P=B[n-1].c,yy=y(P);h+='<line x1="'+L+'" x2="'+R+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--ink)" stroke-dasharray="5 4"/><rect x="'+(R+2)+'" y="'+(yy-10)+'" width="70" height="20" rx="6" fill="var(--ink)"/><text x="'+(R+37)+'" y="'+(yy+4)+'" text-anchor="middle" style="fill:var(--paper);font-weight:500">'+f2(P)+'</text>';
   svg.innerHTML=h;svg.setAttribute('aria-label',TFL[tf]+' candles for '+sym+' with EMA 9, EMA 21, '+(tf==='1d'?'50-day average':'VWAP')+', trendlines and possible setups')}
 /* indicators on any timeframe: EMA 9/21, VWAP that restarts each day (50-day average on daily), and the 4-point checklist
@@ -1453,6 +1458,75 @@ function tfUI(){const tf=TF.tf;$('ctf').textContent=TFL[tf];document.querySelect
 document.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{TF.tf=b.dataset.tf;try{localStorage.setItem('tdesk.tf',TF.tf)}catch(e){}tfUI();drawChart(CUR)}));
 setInterval(()=>{if(TF.tf!=='5m'&&document.visibilityState==='visible')drawChart(CUR)},20000);
 tfUI();
+/* ---------- options levels and extra checks (read only; analysis only, never places orders)
+   Unusual Whales: max pain (nearest expiry), today's flow by strike, QQQ / SPY tide
+   Robinhood: earnings dates for stocks · Stocklake: economic numbers released today ---------- */
+const OLV={},ETFT={},ERN={},RELD={rows:null,t:0,busy:false},OLB={};
+const IDXSYM=new Set(['QQQ','SPY','SPX','IWM','DIA','XSP','NDX','VIX']);
+const olvNum=v=>v==null||v===''?null:+v;
+async function olvLoad(sym){const o=OLV[sym];if(!LIVE||!MCP||OLB['o'+sym]||(o&&Date.now()-o.t<5*60e3))return;OLB['o'+sym]=true;
+  const out={t:Date.now()},n=pt();
+  try{const p=PAY(await MCP.callTool('Unusual Whales','get_max_pain',{ticker:sym==='SPX'?'SPXW':sym}));
+    const rows=((p&&p.data)||[]).filter(r=>r.expiry>=n.ymd&&r.max_pain!=null).sort((a,b)=>a.expiry<b.expiry?-1:1);
+    if(rows.length)out.mp={v:+rows[0].max_pain,exp:rows[0].expiry}}catch(e){out.mpErr=e&&e.message||'error'}
+  try{let rows=[];for(const t of sym==='SPX'?['SPX','SPXW']:[sym]){const p=PAY(await MCP.callTool('Unusual Whales','get_flow_per_strike',{ticker:t}));rows=((p&&p.data)||[]).filter(r=>r.strike!=null);if(rows.length)break}
+    out.fs=rows.map(r=>({k:+r.strike,cp:olvNum(r.call_premium)||0,pp:olvNum(r.put_premium)||0,ca:olvNum(r.call_premium_ask_side)||0,cb:olvNum(r.call_premium_bid_side)||0,pa:olvNum(r.put_premium_ask_side)||0,pb:olvNum(r.put_premium_bid_side)||0}));
+    out.fday=rows[0]&&rows[0].date}catch(e){out.fsErr=e&&e.message||'error'}
+  OLV[sym]=out;OLB['o'+sym]=false;try{drawChart(CUR);drawChecks(CUR);drawGo()}catch(e){}}
+/* busiest call strike above the price and busiest put strike below it (within 3%), and the lean of near-the-money flow */
+function olvCalc(sym){const o=OLV[sym],c=C(sym);if(!o||!c)return null;const P=c.price,r={mp:o.mp||null,day:o.fday};
+  if(o.fs&&o.fs.length){let cw=null,pw=null;o.fs.forEach(x=>{if(x.k>P&&x.k<=P*1.03&&x.cp>0&&(!cw||x.cp>cw.cp))cw=x;if(x.k<P&&x.k>=P*.97&&x.pp>0&&(!pw||x.pp>pw.pp))pw=x});
+    let bull=0,bear=0;o.fs.forEach(x=>{if(Math.abs(x.k-P)/P<=.015){bull+=x.ca+x.pb;bear+=x.pa+x.cb}});
+    r.cw=cw&&{v:cw.k,prem:cw.cp};r.pw=pw&&{v:pw.k,prem:pw.pp};r.lean=bull-bear;r.flowN=bull+bear}
+  return r}
+function olvItems(sym){const r=olvCalc(sym);if(!r)return[];const out=[];
+  if(r.mp)out.push({v:r.mp.v,lab:'Max pain '+(+r.mp.v),name:'Max pain ('+mmdd(r.mp.exp)+' expiry)',col:'var(--ink)'});
+  if(r.cw)out.push({v:r.cw.v,lab:'Call $ '+(+r.cw.v),name:'Busiest call strike above ('+mny(r.cw.prem)+')',col:'var(--up)'});
+  if(r.pw)out.push({v:r.pw.v,lab:'Put $ '+(+r.pw.v),name:'Busiest put strike below ('+mny(r.pw.prem)+')',col:'var(--down)'});
+  return out}
+/* dotted lines on the 5-minute and 3-minute charts; only levels inside the chart's range are drawn */
+function olvSvg(sym,g){let h='';olvItems(sym).forEach(it=>{if(!(it.v>g.lo&&it.v<g.hi))return;const yy=g.y(it.v).toFixed(1);
+    h+='<line x1="'+g.L+'" x2="'+g.R+'" y1="'+yy+'" y2="'+yy+'" stroke="'+it.col+'" stroke-width="1.8" stroke-dasharray="1 5" stroke-linecap="round"><title>'+esc(it.name)+' '+f2(it.v)+'</title></line><text x="'+(g.R-4)+'" y="'+(+yy-4)+'" text-anchor="end" style="fill:'+it.col+';font-weight:500;paint-order:stroke;stroke:var(--paper);stroke-width:4px">'+esc(it.lab)+'</text>'});return h}
+function olvLevels(sym){return olvItems(sym).map(it=>[it.name,it.v])}
+/* QQQ / SPY tide: options money on the ETF's holdings (SPX uses SPY) */
+const etfOf=sym=>sym==='SPX'?'SPY':sym==='QQQ'||sym==='SPY'?sym:null;
+async function etftLoad(sym){const e=etfOf(sym),o=e&&ETFT[e];if(!e||!LIVE||!MCP||OLB['t'+e]||(o&&Date.now()-o.t<2*60e3))return;OLB['t'+e]=true;
+  try{const p=PAY(await MCP.callTool('Unusual Whales','get_market_etf_tide',{ticker:e}));const d=((p&&p.data)||[]).map(x=>({ts:new Date(x.timestamp),c:+x.net_call_premium,p:+x.net_put_premium})).filter(x=>isFinite(x.c)&&isFinite(x.p));
+    ETFT[e]={rows:d,t:Date.now()}}catch(e2){ETFT[e]={rows:[],t:Date.now(),err:e2&&e2.message||'error'}}
+  OLB['t'+e]=false;try{drawGo()}catch(x){}}
+function etftInfo(sym){const e=etfOf(sym),o=e&&ETFT[e];if(!o||!o.rows.length)return null;const d=o.rows,t=d[d.length-1],b=d.find(x=>x.ts>=new Date(t.ts-30*60e3))||d[0];
+  const live=pt(t.ts).ymd===pt().ymd;return{e,net:t.c-t.p,d30:(t.c-b.c)-(t.p-b.p),live}}
+/* earnings dates for stocks (not ETFs or indexes) */
+async function ernLoad(sym){if(IDXSYM.has(sym)||!LIVE||!MCP||OLB['e'+sym]||(ERN[sym]&&Date.now()-ERN[sym].t<6*36e5))return;OLB['e'+sym]=true;
+  try{const p=PAY(await MCP.callTool('Robinhood','get_earnings_calendar',{symbols:[sym],start_date:pt().ymd,days:25}));
+    const r=((p&&p.data&&p.data.results)||[]).filter(x=>x.symbol===sym&&x.report&&x.report.date&&(!x.eps||x.eps.actual==null)).sort((a,b)=>a.report.date<b.report.date?-1:1)[0];
+    ERN[sym]={t:Date.now(),d:r?r.report.date:null,tm:r?r.report.timing:null,ok:r?r.report.verified!==false:true}}catch(e){ERN[sym]={t:Date.now(),d:null,err:e&&e.message||'error'}}
+  OLB['e'+sym]=false;try{drawGo();drawGsw()}catch(e){}}
+function ernTxt(e){return 'earnings '+dayName(e.d)+(e.tm==='am'?' before the open':e.tm==='pm'?' after the close':'')+(e.ok?'':' (date not confirmed)')}
+/* swing card warning: earnings land before the time stop */
+function ernNote(sym,exp){const e=ERN[sym];if(!e||!e.d)return'';const stop=exitBy(exp);if(e.d>stop&&e.d>exp)return'';
+  return '<div class="small ernw">⚠ '+esc(sym)+' has '+esc(ernTxt(e))+', before this contract\'s time stop. Earnings can gap the price either way and the option\'s value drops right after the report.</div>'}
+/* extra chips on the Trade or wait card (information only: they don't change the verdict) */
+function olvChips(o){const sym=o.sym,side=o.side;
+  const ti=etftInfo(sym);if(ti&&ti.live){const bull=ti.net>=0,ok=side?(side==='c')===bull:null;o.chips.push({ok,soft:true,t:ti.e+' tide '+(bull?'bullish ':'bearish ')+mny(ti.net)+(Math.abs(ti.d30)>=2e6?' ('+(ti.d30>0?'↑':'↓')+' last 30 min)':'')})}
+  const r=olvCalc(sym);
+  if(r&&r.flowN&&r.day===pt().ymd&&Math.abs(r.lean)>=1e5){const bull=r.lean>0,ok=side?(side==='c')===bull:null;o.chips.push({ok,soft:true,t:'Strike flow '+(bull?'bullish ':'bearish ')+mny(Math.abs(r.lean))})}
+  if(r&&r.mp&&r.mp.exp===pt().ymd)o.chips.push({ok:null,soft:true,t:'Max pain '+(+r.mp.v)+' ('+sg(r.mp.v-o.c.price)+')'});
+  const e=ERN[sym];if(e&&e.d){const days=Math.round((new Date(e.d+'T12:00:00Z')-new Date(pt().ymd+'T12:00:00Z'))/864e5);if(days<=2)o.chips.push({warn:true,t:sym+' '+ernTxt(e)})}
+  /* a heavy strike between the price and the target */
+  if((o.verdict==='calls'||o.verdict==='puts')&&o.con&&r){const pl=o.con.pl,P=o.c.price,T1=pl&&pl.t1&&pl.t1.v;
+    const w=o.verdict==='calls'?r.cw:r.pw;if(w&&T1!=null&&(o.verdict==='calls'?w.v>P&&w.v<T1:w.v<P&&w.v>T1))o.sub+=' · Heads-up: heavy '+(o.verdict==='calls'?'call':'put')+' strike '+(+w.v)+' sits before the target: price may stall there, a good spot to take some off'}}
+{const _gs=goState;goState=function(sym){const o=_gs(sym);try{olvChips(o)}catch(e){}return o}}
+/* economic numbers already released today (Stocklake, US only) */
+async function reldLoad(){if(!LIVE||!MCP||RELD.busy||Date.now()-RELD.t<20*60e3)return;RELD.busy=true;
+  try{const p=PAY(await MCP.callTool('Stocklake','get_economic_calendar',{days:1,lookback_days:2,major_only:true}));RELD.rows=((p&&p.released_recent)||[]).filter(x=>x.country==='United States')}catch(e){RELD.err=e&&e.message||'error'}
+  RELD.t=Date.now();RELD.busy=false;try{drawEcon()}catch(e){}}
+function reldToday(){if(!RELD.rows)return[];const n=pt();return RELD.rows.filter(x=>{const m=/^(\d\d):(\d\d)/.exec(x.time||'');const d=new Date(x.date+'T'+(m?m[1]+':'+m[2]:'12:00')+':00Z');return pt(d).ymd===n.ymd})}
+{const _de=drawEcon;drawEcon=function(){_de();const el=$('econ');if(!el)return;const R=reldToday();if(!R.length)return;
+  const txt='Out today: '+R.slice(0,4).map(x=>'<b>'+esc(x.event)+'</b> '+esc(String(x.actual))+(x.previous!=null?' <span class="soft">(prev '+esc(String(x.previous))+')</span>':'')).join(' · ');
+  if(el.hidden){el.hidden=false;el.className='econ lite';el.innerHTML=txt}else{const d=el.querySelector('div');(d||el).insertAdjacentHTML('beforeend','<br><span class="small">'+txt+'</span>')}}}
+/* refresh loop: only the symbol on the chart */
+setInterval(()=>{if(!LIVE||!MCP)return;olvLoad(SYM);etftLoad(SYM);ernLoad(SYM);reldLoad()},15000);
 /* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief, in plain English (built from the same numbers as the Desk read) ---------- */
 function qrSay(s){const c=C(s);if(!c)return{t:'No price data yet.',p:null};const p=pcOf(s),lv=c.lv,P=c.price,out=[];
   out.push(P>=lv.vwap?'Trading above its average price for the day, so buyers have the upper hand.':'Trading below its average price for the day, so sellers have the upper hand.');
