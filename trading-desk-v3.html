@@ -225,6 +225,7 @@ body.focus .optile .obest{padding:6px 10px}
 .gswg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 16px}
 
 .ernw{margin-top:6px;padding:4px 8px;border:2px solid var(--ink);border-radius:8px;background:light-dark(#FFF0C2,#3E3618)}
+.lv li.zn.res .num{color:var(--res)}.lv li.zn.sup .num{color:var(--sup)}
 </style></head><body>
 <div class="wrap">
 <header class="top">
@@ -510,6 +511,7 @@ function drawChart(c){
   if(c.lv.orH!=null)h+='<rect x="'+L+'" y="'+y(c.lv.orH)+'" width="'+(R-L)+'" height="'+Math.max(1,y(c.lv.orL)-y(c.lv.orH))+'" fill="color-mix(in srgb,var(--sky) 14%,transparent)"/>';
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+='<line x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(R+6)+'" y="'+(y(v)+4)+'">'+f2(v)+'</text>'}
   (W<560?[390,540,690]:[390,480,570,660,750]).forEach(m=>{h+='<text x="'+xm(m)+'" y="'+(B+18)+'" text-anchor="'+(m===390?'start':'middle')+'">'+hm(m).replace(' AM','').replace(' PM','')+'</text>'});
+  if(typeof zoneSvg==='function')h+=zoneSvg(c,{y,lo,hi,L,R,T,B,slot,xc:j=>xc(c.today[Math.min(j,c.today.length-1)])+(j>c.today.length-1?(j-c.today.length+1)*slot:0)});
   if(pc!=null){if(pcIn)h+='<line x1="'+L+'" x2="'+R+'" y1="'+y(pc)+'" y2="'+y(pc)+'" stroke="var(--soft)" stroke-dasharray="2 4"/><text x="'+(L+4)+'" y="'+(y(pc)-4)+'">prev close '+f2(pc)+'</text>';
     else h+='<text x="'+(R-4)+'" y="'+(pc>hi?T+12:B-6)+'" text-anchor="end">prev close '+f2(pc)+(pc>hi?' ↑':' ↓')+'</text>'}
   const line=(arr,col,wd)=>{let d='';c.today.forEach((b,j)=>{const v=arr[j];if(v==null)return;d+=(d?'L':'M')+xc(b).toFixed(1)+' '+y(v).toFixed(1)});return d?'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+wd+'" stroke-linejoin="round" clip-path="url(#pc)"/>':''};
@@ -521,8 +523,8 @@ function drawChart(c){
   h+=tl(c.res,'var(--res)','R')+tl(c.sup,'var(--sup)','S');
   /* setups */
   c.sigs.forEach(s=>{const b=c.today[s.j],x=xc(b),op=s.k==='e'&&!s.win?' fill-opacity=".3"':'';
-    if(s.k==='e'&&s.side==='c'){const yb=y(b.l)+6;h+='<path d="M'+x+' '+yb+' l7 12 h-14z" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible call entry '+hm(s.m)+' at '+f2(s.px)+'</title></path>'}
-    else if(s.k==='e'){const ya=y(b.h)-6;h+='<path d="M'+x+' '+ya+' l7 -12 h-14z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible put entry '+hm(s.m)+' at '+f2(s.px)+'</title></path>'}
+    if(s.k==='e'&&s.side==='c'){const yb=y(b.l)+6;h+='<path d="M'+x+' '+yb+' l7 12 h-14z" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible call entry '+hm(s.m)+' at '+f2(s.px)+(s.vbNote||'')+'</title></path>'}
+    else if(s.k==='e'){const ya=y(b.h)-6;h+='<path d="M'+x+' '+ya+' l7 -12 h-14z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible put entry '+hm(s.m)+' at '+f2(s.px)+(s.vbNote||'')+'</title></path>'}
     else{const yy=y(s.px);h+='<g stroke="var(--ink)" stroke-width="2.2"><line x1="'+(x-5)+'" y1="'+(yy-5)+'" x2="'+(x+5)+'" y2="'+(yy+5)+'"/><line x1="'+(x+5)+'" y1="'+(yy-5)+'" x2="'+(x-5)+'" y2="'+(yy+5)+'"/><title>'+(s.side==='c'?'Call':'Put')+' setup ended '+hm(s.m)+'</title></g>'}});
   if(typeof olvSvg==='function')h+=olvSvg(SYM,{y,lo,hi,L,R});
   if(c.isToday){const yy=y(c.price);h+='<line x1="'+L+'" x2="'+R+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--ink)" stroke-dasharray="5 4"/><rect x="'+(R+2)+'" y="'+(yy-10)+'" width="70" height="20" rx="6" fill="var(--ink)"/><text x="'+(R+37)+'" y="'+(yy+4)+'" text-anchor="middle" style="fill:var(--paper);font-weight:500">'+f2(c.price)+'</text>'}

@@ -225,6 +225,7 @@ body.focus .optile .obest{padding:6px 10px}
 .gswg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 16px}
 
 .ernw{margin-top:6px;padding:4px 8px;border:2px solid var(--ink);border-radius:8px;background:light-dark(#FFF0C2,#3E3618)}
+.lv li.zn.res .num{color:var(--res)}.lv li.zn.sup .num{color:var(--sup)}
 /* v4 portfolio */
 .port h3{font:600 16px var(--fd);margin:16px 0 4px}
 .pfconnect{margin:10px 0 4px}
@@ -407,7 +408,7 @@ body.focus .optile .obest{padding:6px 10px}
     <div class="symbar" id="symbar" role="group" aria-label="Chart symbol"></div>
     <div class="big"><b id="cl" class="num">—</b><span id="cch" class="num"></span><span class="small soft" id="cmeta"></span></div>
     <svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="Today's 5-minute candles with trendlines and possible setups"></svg>
-    <div class="legend" id="clegend"><span><i style="background:var(--sky)"></i>VWAP</span><span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span><i style="background:repeating-linear-gradient(90deg,var(--sup) 0 5px,transparent 5px 8px)"></i>Support trendline</span><span><i style="background:repeating-linear-gradient(90deg,var(--res) 0 5px,transparent 5px 8px)"></i>Resistance trendline</span><span>▲ possible call entry</span><span>▼ possible put entry</span><span>✕ setup ended</span><span><i style="background:color-mix(in srgb,var(--sky) 30%,transparent);height:10px;vertical-align:-1px"></i>First 15 min</span></div>
+    <div class="legend" id="clegend"><span><i style="background:var(--sky)"></i>VWAP</span><span><i style="background:var(--sun)"></i>EMA 9</span><span><i style="background:var(--soft)"></i>EMA 21</span><span><i style="background:repeating-linear-gradient(90deg,var(--sup) 0 5px,transparent 5px 8px)"></i>Support trendline</span><span><i style="background:repeating-linear-gradient(90deg,var(--res) 0 5px,transparent 5px 8px)"></i>Resistance trendline</span><span>▲ possible call entry</span><span>▼ possible put entry</span><span>✕ setup ended</span><span><i style="background:color-mix(in srgb,var(--sky) 30%,transparent);height:10px;vertical-align:-1px"></i>First 15 min</span><span><i style="background:color-mix(in srgb,var(--res) 30%,transparent);height:10px;vertical-align:-1px"></i>Resistance zone</span><span><i style="background:color-mix(in srgb,var(--sup) 30%,transparent);height:10px;vertical-align:-1px"></i>Support zone</span><span>▴ volume break (1.5× volume)</span><span>faded ▲▼ = no volume break</span></div>
   </section>
   <div class="side">
     <section class="tile" aria-labelledby="ckh" data-grp="chk">
@@ -656,6 +657,7 @@ function drawChart(c){
   if(c.lv.orH!=null)h+='<rect x="'+L+'" y="'+y(c.lv.orH)+'" width="'+(R-L)+'" height="'+Math.max(1,y(c.lv.orL)-y(c.lv.orH))+'" fill="color-mix(in srgb,var(--sky) 14%,transparent)"/>';
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+='<line x1="'+L+'" x2="'+R+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--line)"/><text x="'+(R+6)+'" y="'+(y(v)+4)+'">'+f2(v)+'</text>'}
   (W<560?[390,540,690]:[390,480,570,660,750]).forEach(m=>{h+='<text x="'+xm(m)+'" y="'+(B+18)+'" text-anchor="'+(m===390?'start':'middle')+'">'+hm(m).replace(' AM','').replace(' PM','')+'</text>'});
+  if(typeof zoneSvg==='function')h+=zoneSvg(c,{y,lo,hi,L,R,T,B,slot,xc:j=>xc(c.today[Math.min(j,c.today.length-1)])+(j>c.today.length-1?(j-c.today.length+1)*slot:0)});
   if(pc!=null){if(pcIn)h+='<line x1="'+L+'" x2="'+R+'" y1="'+y(pc)+'" y2="'+y(pc)+'" stroke="var(--soft)" stroke-dasharray="2 4"/><text x="'+(L+4)+'" y="'+(y(pc)-4)+'">prev close '+f2(pc)+'</text>';
     else h+='<text x="'+(R-4)+'" y="'+(pc>hi?T+12:B-6)+'" text-anchor="end">prev close '+f2(pc)+(pc>hi?' ↑':' ↓')+'</text>'}
   const line=(arr,col,wd)=>{let d='';c.today.forEach((b,j)=>{const v=arr[j];if(v==null)return;d+=(d?'L':'M')+xc(b).toFixed(1)+' '+y(v).toFixed(1)});return d?'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+wd+'" stroke-linejoin="round" clip-path="url(#pc)"/>':''};
@@ -667,8 +669,8 @@ function drawChart(c){
   h+=tl(c.res,'var(--res)','R')+tl(c.sup,'var(--sup)','S');
   /* setups */
   c.sigs.forEach(s=>{const b=c.today[s.j],x=xc(b),op=s.k==='e'&&!s.win?' fill-opacity=".3"':'';
-    if(s.k==='e'&&s.side==='c'){const yb=y(b.l)+6;h+='<path d="M'+x+' '+yb+' l7 12 h-14z" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible call entry '+hm(s.m)+' at '+f2(s.px)+'</title></path>'}
-    else if(s.k==='e'){const ya=y(b.h)-6;h+='<path d="M'+x+' '+ya+' l7 -12 h-14z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible put entry '+hm(s.m)+' at '+f2(s.px)+'</title></path>'}
+    if(s.k==='e'&&s.side==='c'){const yb=y(b.l)+6;h+='<path d="M'+x+' '+yb+' l7 12 h-14z" fill="var(--lime)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible call entry '+hm(s.m)+' at '+f2(s.px)+(s.vbNote||'')+'</title></path>'}
+    else if(s.k==='e'){const ya=y(b.h)-6;h+='<path d="M'+x+' '+ya+' l7 -12 h-14z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"'+op+'><title>Possible put entry '+hm(s.m)+' at '+f2(s.px)+(s.vbNote||'')+'</title></path>'}
     else{const yy=y(s.px);h+='<g stroke="var(--ink)" stroke-width="2.2"><line x1="'+(x-5)+'" y1="'+(yy-5)+'" x2="'+(x+5)+'" y2="'+(yy+5)+'"/><line x1="'+(x+5)+'" y1="'+(yy-5)+'" x2="'+(x-5)+'" y2="'+(yy+5)+'"/><title>'+(s.side==='c'?'Call':'Put')+' setup ended '+hm(s.m)+'</title></g>'}});
   if(typeof olvSvg==='function')h+=olvSvg(SYM,{y,lo,hi,L,R});
   if(c.isToday){const yy=y(c.price);h+='<line x1="'+L+'" x2="'+R+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--ink)" stroke-dasharray="5 4"/><rect x="'+(R+2)+'" y="'+(yy-10)+'" width="70" height="20" rx="6" fill="var(--ink)"/><text x="'+(R+37)+'" y="'+(yy+4)+'" text-anchor="middle" style="fill:var(--paper);font-weight:500">'+f2(c.price)+'</text>'}
@@ -1541,6 +1543,66 @@ function drawOl(){const el=$('olbox');if(!el)return;const s=$('olsym');if(s)s.te
   const day=r&&r.day,old=day&&day!==today;
   el.innerHTML='<ul class="lv">'+rows.join('')+'</ul><p class="small soft">'+(day?'Strike flow from '+(old?'the last session ('+esc(dayName(day))+')':'today')+'. ':'')+'Busiest strikes = where the most option money traded (all expiries), within 3% of the price. They often act like magnets or walls. Dotted lines on the chart.'+(o.fsErr?' Strike flow couldn\'t load ('+esc(o.fsErr)+').':'')+'</p>'}
 setInterval(()=>{if(!LIVE||!MCP)return;olvLoad(SYM);etftLoad(SYM);ernLoad(SYM);reldLoad();drawOl()},15000);
+/* ---------- v4.3: volume break for entries, and support / resistance as zones (analysis only, never places orders) ---------- */
+const VBX=1.5;/* a volume break: a 5-minute bar with at least 1.5× the average volume of the bars before it today, closing in the trade's direction */
+function vbAt(today,j){if(j<3)return null;const b=today[j];if(!b||!b.v)return null;const pv=today.slice(Math.max(0,j-20),j).map(x=>x.v).filter(v=>v>0);if(pv.length<3)return null;
+  const r=b.v/(pv.reduce((a,x)=>a+x,0)/pv.length);return{r,dir:b.c>b.o?'c':b.c<b.o?'p':null,j,m:b.m}}
+/* a break counts on the entry bar or either of the 2 bars before it */
+function vbRecent(c,side,jEnd){if(!c||!c.today.length)return null;jEnd=jEnd==null?c.today.length-1:jEnd;
+  for(let j=jEnd;j>=Math.max(0,jEnd-2);j--){const v=vbAt(c.today,j);if(v&&v.r>=VBX&&v.dir===side)return v}return null}
+/* zones: every key level gets a band of ± about a third of a typical 5-minute bar; bands that touch merge into one zone */
+function zoneW(c){let B=c.today.slice(-20);if(B.length<5)B=c.all.slice(-20);const r=B.length?B.reduce((a,b)=>a+(b.h-b.l),0)/B.length:c.price*.001;return Math.max(r*.3,c.price*.0004)}
+function zonesOf(c){if(c._z)return c._z;const lv=c.lv,n=c.today.length,L=[],add=(name,v)=>{if(v!=null&&isFinite(v))L.push({name,v})};
+  add('VWAP',lv.vwap);add('day high',lv.dH);add('day low',lv.dL);add('first-15 high',lv.orH);add('first-15 low',lv.orL);add('prior-day high',lv.pH);add('prior-day low',lv.pL);add('prev close',lv.prevClose);add('today\'s open',lv.open);
+  if(c.res)add('resistance trendline',c.res.at(n-1));if(c.sup)add('support trendline',c.sup.at(n-1));
+  const w=zoneW(c),iv=L.map(x=>({lo:x.v-w,hi:x.v+w,names:[x.name]})).sort((a,b)=>a.lo-b.lo),Z=[];
+  iv.forEach(z=>{const t=Z[Z.length-1];if(t&&z.lo<=t.hi){t.hi=Math.max(t.hi,z.hi);t.names.push(...z.names)}else Z.push(z)});
+  const p=c.price;Z.forEach(z=>{z.role=z.hi<p?'sup':z.lo>p?'res':'at';z.lab=z.names.slice(0,3).join(' + ')+(z.names.length>3?' +'+(z.names.length-3):'')});
+  return c._z={w,zones:Z}}
+const zRange=z=>f2(z.lo)+'–'+f2(z.hi);
+/* stops and targets from zones: stop just beyond the far side of the zone behind you, target at the near edge of the next zone ahead */
+function optPlanZ(c,side){const p=c.price,d=dcalc(c.sym),atr=d?d.atr:p*.012,bull=side==='c',dir=bull?1:-1,Z=zonesOf(c).zones;
+  const minS=atr*.2,maxS=atr*.4,buf=atr*.03;
+  const at=Z.find(z=>z.role==='at'),behind=(bull?Z.filter(z=>z.hi<p).sort((a,b)=>b.hi-a.hi):Z.filter(z=>z.lo>p).sort((a,b)=>a.lo-b.lo));
+  const zb=at||behind[0];let stop;
+  if(zb){const sv=bull?zb.lo-buf:zb.hi+buf,dl=Math.abs(p-sv);
+    stop=dl<minS?{name:'⅕ of a day\'s range',v:p-dir*minS}:dl>maxS?{name:'⅖ of a day\'s range',v:p-dir*maxS}:{name:'beyond the '+zb.lab+' zone '+zRange(zb),v:sv,zone:zb}}
+  else stop={name:'¼ of a day\'s range',v:p-dir*atr*.25};
+  const ahead=(bull?Z.filter(z=>z.lo>p).sort((a,b)=>a.lo-b.lo):Z.filter(z=>z.hi<p).sort((a,b)=>b.hi-a.hi)).filter(z=>z!==at);
+  const edge=z=>bull?z.lo:z.hi,far=ahead.filter(z=>Math.abs(edge(z)-p)>=atr*.3);
+  const t1=far[0]?{name:'edge of the '+far[0].lab+' zone '+zRange(far[0]),v:edge(far[0]),zone:far[0]}:{name:'½ of a day\'s range',v:p+dir*atr*.5};
+  const t2=far[1]?{name:'the '+far[1].lab+' zone '+zRange(far[1]),v:edge(far[1]),zone:far[1]}:null;
+  const dS=Math.abs(p-stop.v),dT=Math.abs(t1.v-p);
+  return{p,stop,t1,t2,dS,dT,rr:dS?dT/dS:0,hard:p-dir*(dS+atr*.1),zones:Z}}
+optPlan=optPlanZ;
+/* mark each possible entry on the chart: entries without a volume break are drawn faded */
+{const _calc=calc;calc=function(sym){const c=_calc(sym);if(!c)return c;try{c.sigs.forEach(s=>{if(s.k!=='e')return;s.vb=vbRecent(c,s.side,s.j);if(!s.vb){s.win=false;s.vbNote=' · no volume break yet (faded)'}else s.vbNote=' · volume break '+s.vb.r.toFixed(1)+'× at '+hm(s.vb.m)})}catch(e){}return c}}
+/* the Trade or wait verdict needs a volume break too */
+{const _gs2=goState;goState=function(sym){const o=_gs2(sym);try{const c=o.c;if(!c)return o;const side=o.side;
+  if(side){const vb=vbRecent(c,side);const last=c.today.length?vbAt(c.today,c.today.length-1):null;
+    o.chips.splice(1,0,{ok:!!vb,t:vb?'Volume break '+vb.r.toFixed(1)+'× at '+hm(vb.m):'No volume break yet'+(last?' (last bar '+last.r.toFixed(1)+'×, need '+VBX+'×)':'')});
+    if(!vb){const w='no volume break yet: wait for a 5-minute bar with '+VBX+'× normal volume closing '+(side==='c'?'up':'down');
+      if(o.verdict==='calls'||o.verdict==='puts'){o.verdict='wait';o.head='WAIT';o.why=[w];o.sub=w.charAt(0).toUpperCase()+w.slice(1)+(o.con?' · ready if it comes: '+(side==='c'?'CALLS ':'PUTS ')+o.con.name:'');delete o.shadow}
+      else if(o.why&&!o.why.includes(w)){o.why.push(w);if(o.shadow){delete o.shadow;o.sub=o.sub.replace(/ · Board's call without your limit:.*$/,'')}o.sub+=' · also: '+w}}}
+  const z=zonesOf(c).zones.find(x=>x.role==='at');if(z)o.chips.push({warn:true,t:'Price is inside the '+z.lab+' zone '+zRange(z)+': expect chop'})}catch(e){}return o}}
+/* zones on the 5-minute chart (drawn under the candles), trendlines as bands, and volume-break ticks along the bottom */
+function zoneSvg(c,g){let h='';const zz=zonesOf(c),w=zz.w,n=c.today.length;
+  zz.zones.forEach(z=>{const a=Math.max(z.lo,g.lo),b=Math.min(z.hi,g.hi);if(b<=a)return;const col=z.role==='res'?'var(--res)':z.role==='sup'?'var(--sup)':'var(--sun)';
+    h+='<rect x="'+g.L+'" y="'+g.y(b).toFixed(1)+'" width="'+(g.R-g.L)+'" height="'+Math.max(1.5,g.y(a)-g.y(b)).toFixed(1)+'" fill="color-mix(in srgb,'+col+' 16%,transparent)" stroke="color-mix(in srgb,'+col+' 45%,transparent)" stroke-width="1"><title>'+esc((z.role==='res'?'Resistance':z.role==='sup'?'Support':'Price inside')+' zone '+zRange(z)+': '+z.names.join(', '))+'</title></rect>';
+    if(z.names.length>1||/trendline/.test(z.lab))h+='<text x="'+(g.L+4)+'" y="'+(g.y(b)+11).toFixed(1)+'" style="font-size:10.5px;fill:'+col+';paint-order:stroke;stroke:var(--paper);stroke-width:3px">'+esc(z.lab)+'</text>'});
+  const band=(t,col)=>{if(!t)return'';const j1=t.j1,j2=n-1+3,x1=g.xc(j1),x2=g.xc(n-1)+3*g.slot;return '<path d="M'+x1+' '+g.y(t.at(j1)+w)+'L'+x2+' '+g.y(t.at(j2)+w)+'L'+x2+' '+g.y(t.at(j2)-w)+'L'+x1+' '+g.y(t.at(j1)-w)+'Z" fill="color-mix(in srgb,'+col+' 18%,transparent)" clip-path="url(#pc)"/>'};
+  h+=band(c.res,'var(--res)')+band(c.sup,'var(--sup)');
+  for(let j=3;j<n;j++){const v=vbAt(c.today,j);if(!v||v.r<VBX||!v.dir)continue;const x=g.xc(j),col=v.dir==='c'?'var(--up)':'var(--down)';
+    h+='<path d="M'+x+' '+(g.B-1)+' l4 -7 h-8z" fill="'+col+'"><title>Volume break '+v.r.toFixed(1)+'× at '+hm(v.m)+' ('+(v.dir==='c'?'up':'down')+' bar)</title></path>'}
+  return h}
+/* Key levels become zones */
+{const _dc2=drawChecks;drawChecks=function(c){_dc2(c);if(!c)return;try{const Z=zonesOf(c).zones.slice().sort((a,b)=>b.hi-a.hi),p=c.price;let put=false,h='';
+  Z.forEach(z=>{if(!put&&z.hi<p){h+='<li class="now"><span>Now</span><span class="num">'+f2(p)+'</span><span class="d"></span></li>';put=true}
+    const d=z.role==='at'?'inside':sg((z.role==='res'?z.lo:z.hi)-p);h+='<li class="zn '+z.role+'"><span>'+(z.role==='res'?'Resistance':z.role==='sup'?'Support':'At price')+' zone<br><span class="small soft">'+esc(z.names.join(', '))+'</span></span><span class="num">'+zRange(z)+'</span><span class="d">'+d+'</span></li>'});
+  if(!put)h+='<li class="now"><span>Now</span><span class="num">'+f2(p)+'</span><span class="d"></span></li>';
+  if(typeof olvLevels==='function')olvLevels(SYM).forEach(x=>{h+='<li><span>'+esc(x[0])+'</span><span class="num">'+f2(x[1])+'</span><span class="d">'+sg(x[1]-p)+'</span></li>'});
+  $('levels').innerHTML=h}catch(e){}}}
+try{dropCache();render()}catch(e){}
 /* ---------- v4.2: Focus mode: QQQ, SPY and SPX in brief, in plain English (built from the same numbers as the Desk read) ---------- */
 function qrSay(s){const c=C(s);if(!c)return{t:'No price data yet.',p:null};const p=pcOf(s),lv=c.lv,P=c.price,out=[];
   out.push(P>=lv.vwap?'Trading above its average price for the day, so buyers have the upper hand.':'Trading below its average price for the day, so sellers have the upper hand.');
